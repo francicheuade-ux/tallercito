@@ -73,5 +73,5 @@ export const imprimirOrden = (r, taller = {}) => {
   const total = totalDe(r), x = r.recepcion;
   return abrir(titulo, `${encabezado(taller.empresas?.[0] || { nombre: taller.nombre }, titulo, r.date)}${datosAuto(r)}
 ${r.description ? `<p class="desc"><b>Trabajo a realizar</b><br>${esc(r.description)}</p>` : ''}${x ? `<p class="desc"><b>Cómo entró</b><br>${[x.nafta && `Nafta: ${x.nafta}`, x.objetos?.length && `Trae: ${x.objetos.join(', ')}`, x.golpes && `Golpes y observaciones: ${x.golpes}`].filter(Boolean).map(esc).join('<br>')}</p>` : ''}${tabla(r, true)}
-${total ? `<div class="total"><span>Total</span><span>${plata(total)}</span></div>` : ''}<div class="firma">Firma del cliente</div>`);
+${total ? `<div class="total"><span>Total</span><span>${plata(total)}</span></div>` : ''}${/^data:image\/png;base64,[\w+/=]+$/.test(r.firma?.img || '') ? `<img src="${r.firma.img}" alt="" style="display:block;width:240px;margin-top:28px"><div class="firma" style="margin-top:0">` : '<div class="firma">'}Firma del cliente</div>`);
 };

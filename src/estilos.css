@@ -481,3 +481,7 @@ button.fila:hover{background:#FAFBFC}
   .mas-turno{flex:1;min-height:44px;border-radius:12px;display:grid;place-items:center;align-content:start;padding-top:12px;color:transparent} .mas-turno:hover,.mas-turno:focus-visible{background:rgba(21,24,30,.05);color:var(--suave)}
 }
 .par>.campo,.par>.campo input{min-width:0} input[type=date],input[type=time]{max-width:100%}
+/* Firma y hojas que se arrastran */
+.firma-lienzo{width:100%;height:210px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--linea-fuerte);touch-action:none;cursor:crosshair}
+.firmado{display:flex;align-items:center;gap:12px;margin-top:10px} .firmado img{height:52px;max-width:150px;object-fit:contain}
+@media(max-width:959px){.hoja-titulo{touch-action:none;position:relative} .hoja-titulo::before{content:'';position:absolute;top:-10px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--linea-fuerte)}}

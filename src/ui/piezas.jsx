@@ -47,6 +47,29 @@ export function Pestanas({ opciones, valor, cambiar, etiqueta }) {
 }
 
 // Ventana sobre la pantalla: desde abajo en el celular, centrada en la compu.
+// En el teléfono la hoja se cierra arrastrándola desde el título, como las del sistema.
+// Solo desde ahí: así no se pierde lo escrito por un movimiento de más.
+function arrastrar(e, cerrar) {
+  const d = e.currentTarget.closest('dialog');
+  if (e.pointerType === 'mouse' || e.target.closest('button') || !matchMedia('(max-width:959px)').matches) return;
+  const tira = e.currentTarget, y0 = e.clientY, t0 = performance.now();
+  let dy = 0;
+  tira.setPointerCapture(e.pointerId);
+  d.style.transition = 'none';
+  const mover = m => { dy = Math.max(0, m.clientY - y0); d.style.transform = `translateY(${dy}px)`; };
+  const soltar = f => {
+    ['pointermove', 'pointerup', 'pointercancel'].forEach(n => tira.removeEventListener(n, n === 'pointermove' ? mover : soltar));
+    const rapido = dy > 40 && dy / (performance.now() - t0) > 0.6;
+    const cierra = f.type === 'pointerup' && (dy > 120 || rapido);
+    d.style.transition = 'transform .18s ease-out';
+    d.style.transform = cierra ? 'translateY(100%)' : '';
+    setTimeout(() => { if (cierra) cerrar(); d.style.transition = ''; d.style.transform = ''; }, 180);
+  };
+  tira.addEventListener('pointermove', mover);
+  tira.addEventListener('pointerup', soltar);
+  tira.addEventListener('pointercancel', soltar);
+}
+
 export function Hoja({ abierta, cerrar, titulo, children, ancha }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -59,7 +82,7 @@ export function Hoja({ abierta, cerrar, titulo, children, ancha }) {
       onPointerDown={e => { if (e.target === ref.current) cerrar(); }}>
       {abierta && (
         <div className="hoja-cuerpo">
-          <div className="hoja-titulo"><h2>{titulo}</h2><button type="button" className="icono-btn" onClick={cerrar} aria-label="Cerrar"><X /></button></div>
+          <div className="hoja-titulo" onPointerDown={e => arrastrar(e, cerrar)}><h2>{titulo}</h2><button type="button" className="icono-btn" onClick={cerrar} aria-label="Cerrar"><X /></button></div>
           {children}
         </div>
       )}

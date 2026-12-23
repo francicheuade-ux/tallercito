@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Play, Square, Plus, X, MessageCircle, FileText, ListChecks } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Play, Square, Plus, X, MessageCircle, FileText, ListChecks, PenLine } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, entregar } from '../nucleo/acciones';
 import { CONTROLES, NAFTA, OBJETOS, RESULTADOS, corriendo, hallazgos, horasTxt, mensajeControl, minutosDe, sumarMeses, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
 import { fechaCorta, hoyISO, mensajeWhatsApp, plata, saldoDe, telefonoWhatsApp } from '../nucleo/reglas';
 import { Boton, Campo, Estado, Hoja } from './piezas';
-import { hacer } from './avisos';
+import { avisar, hacer } from './avisos';
 import { ir } from './ruta';
 
 // Los que se cargan en Ajustes y, si no hay, los usuarios de la app.
@@ -61,6 +61,8 @@ export function PanelRevision({ r, tel }) {
     <section className="panel">
       <div className="titulo-panel"><h2>Cómo entró</h2><button className="enlace" onClick={() => setHoja('recepcion')}>{x ? 'Cambiar' : 'Anotar'}</button></div>
       {x ? <p>{[x.nafta && `Nafta: ${x.nafta.toLowerCase()}`, x.objetos?.length && `Trae ${x.objetos.join(', ').toLowerCase()}`, x.golpes && `Golpes: ${x.golpes}`].filter(Boolean).join('. ') || 'Sin novedades'}</p> : <p className="suave">Nafta, golpes y lo que trae el auto. Sale en la orden que firma el cliente.</p>}
+      {r.firma ? <p className="firmado"><img src={r.firma.img} alt="Firma del cliente" /><span className="suave">Firmó el {fechaCorta(r.firma.fecha)}</span></p>
+        : x && r.status !== 'entregado' && <button className="btn chico" style={{ marginTop: 10 }} onClick={() => setHoja('firma')}><PenLine />Que firme el cliente</button>}
       <div className="titulo-panel" style={{ marginTop: 18 }}><h2>Control del auto</h2><button className="enlace" onClick={() => setHoja('control')}>{revisados ? 'Cambiar' : 'Revisar'}</button></div>
       {!revisados ? <p className="suave">Repasá los {CONTROLES.length} puntos y mandale el resultado al cliente.</p> : (
         <>
@@ -73,6 +75,7 @@ export function PanelRevision({ r, tel }) {
         </>
       )}
       <Hoja abierta={hoja === 'recepcion'} cerrar={cerrar} titulo="Cómo entró el auto"><FormRecepcion r={r} cerrar={cerrar} /></Hoja>
+      <Hoja abierta={hoja === 'firma'} cerrar={cerrar} titulo="Firma del cliente"><FormFirma r={r} cerrar={cerrar} /></Hoja>
       <Hoja abierta={hoja === 'control'} cerrar={cerrar} titulo="Control del auto" ancha><FormControl r={r} cerrar={cerrar} /></Hoja>
     </section>
   );
@@ -81,11 +84,41 @@ export function PanelRevision({ r, tel }) {
 function FormRecepcion({ r, cerrar }) {
   const [f, setF] = useState({ nafta: '', objetos: [], golpes: '', ...r.recepcion });
   return (
-    <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => actualizarOrden(r.id, { recepcion: f }), 'Recepción guardada')) cerrar(); }}>
+    <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => actualizarOrden(r.id, { recepcion: f, ...(r.firma && JSON.stringify(f) !== JSON.stringify(r.recepcion) ? { firma: null } : {}) }), r.firma && JSON.stringify(f) !== JSON.stringify(r.recepcion) ? 'Guardado. Hay que volver a firmar' : 'Recepción guardada')) cerrar(); }}>
       <div className="campo"><span className="etiqueta">Nafta</span><div className="opciones" role="group" aria-label="Nafta">{NAFTA.map(n => <button type="button" key={n} aria-pressed={f.nafta === n} onClick={() => setF({ ...f, nafta: f.nafta === n ? '' : n })}>{n}</button>)}</div></div>
       <div className="campo"><span className="etiqueta">Qué trae</span><div className="opciones" role="group" aria-label="Qué trae">{OBJETOS.map(o => <button type="button" key={o} aria-pressed={f.objetos.includes(o)} onClick={() => setF({ ...f, objetos: f.objetos.includes(o) ? f.objetos.filter(x => x !== o) : [...f.objetos, o] })}>{o}</button>)}</div></div>
       <Campo etiqueta="Golpes, rayones y otras cosas"><textarea value={f.golpes} onChange={e => setF({ ...f, golpes: e.target.value })} /></Campo>
       <button className="btn primario">Guardar</button>
+    </form>
+  );
+}
+
+function FormFirma({ r, cerrar }) {
+  const lienzo = useRef(null), pad = useRef(null);
+  const x = r.recepcion;
+  useEffect(() => {
+    let vivo = true;
+    const c = lienzo.current;
+    import('signature_pad').then(({ default: SignaturePad }) => {
+      if (!vivo) return;
+      // Tamaño fijo y chico: la firma viaja dentro de la orden.
+      c.width = 600; c.height = Math.round(600 * c.offsetHeight / c.offsetWidth);
+      c.getContext('2d').scale(600 / c.offsetWidth, 600 / c.offsetWidth);
+      pad.current = new SignaturePad(c, { penColor: '#15181E', minWidth: 0.9, maxWidth: 2.4 });
+    }).catch(() => avisar('No se pudo abrir la firma', 'error'));
+    return () => { vivo = false; pad.current?.off(); };
+  }, []);
+  const guardar = async e => {
+    e.preventDefault();
+    if (!pad.current || pad.current.isEmpty()) { avisar('Falta la firma', 'error'); return; }
+    if (await hacer(() => actualizarOrden(r.id, { firma: { img: lienzo.current.toDataURL('image/png'), fecha: hoyISO() } }), 'Firma guardada')) cerrar();
+  };
+  return (
+    <form className="formulario" onSubmit={guardar}>
+      <p>Dejo {r.vehicle || 'el vehículo'} en el taller{r.description ? ` para: ${r.description}` : ''}. {[x?.nafta && `Nafta: ${x.nafta.toLowerCase()}`, x?.objetos?.length && `Trae ${x.objetos.join(', ').toLowerCase()}`, x?.golpes && `Golpes: ${x.golpes}`].filter(Boolean).join('. ')}</p>
+      <canvas ref={lienzo} className="firma-lienzo" aria-label="Firmar acá con el dedo" />
+      <button className="btn primario">Guardar firma</button>
+      <button type="button" className="enlace" onClick={() => pad.current?.clear()}>Borrar y firmar de nuevo</button>
     </form>
   );
 }

@@ -4,10 +4,27 @@
   "description": "Gestión del taller: trabajos, presupuestos, órdenes de compra, stock y cobros",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#E6E9EC",
-  "theme_color": "#E6E9EC",
+  "background_color": "#F3F4F6",
+  "theme_color": "#F3F4F6",
   "orientation": "portrait",
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
-  ]
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/"
 }

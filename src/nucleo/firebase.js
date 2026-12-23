@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 
 // Configuración web de Firebase: es pública por diseño, la seguridad va en las reglas.
@@ -13,7 +13,8 @@ const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+// Copia local en el dispositivo: abre al instante y sigue andando sin señal.
+export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 export const auth = getAuth(app);
 
 // Misma ruta de datos que usaba la app anterior, para no perder nada.

@@ -1,127 +1,199 @@
-import { useState } from 'react';
-import { DatosProvider, useDatos } from './datos';
-import { AvisosProvider, Icono, Hoja, useRuta, ir } from './componentes/base';
+import { Component, lazy, Suspense, useEffect, useState } from 'react';
+import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, X } from 'lucide-react';
+import { useDato, useListo, salir } from './nucleo/almacen';
+import { esAdmin, bajo } from './nucleo/reglas';
+import { Avisos, Hoja } from './ui/piezas';
+import { useRuta, ir, partir, cerrarDetalle, LISTA_DE } from './ui/ruta';
 import Ingreso from './pantallas/Ingreso';
 import Taller from './pantallas/Taller';
-import Trabajo from './pantallas/Trabajo';
-import FormOrden from './pantallas/FormOrden';
-import Presupuestos from './pantallas/Presupuestos';
-import Presupuesto from './pantallas/Presupuesto';
-import Clientes from './pantallas/Clientes';
-import Cliente from './pantallas/Cliente';
-import Stock from './pantallas/Stock';
-import Producto from './pantallas/Producto';
-import Caja from './pantallas/Caja';
-import Escaner from './componentes/Escaner';
+
+// Cada pantalla se baja aparte; apenas la app queda libre se adelantan todas.
+const cargas = {
+  orden: () => import('./pantallas/Orden'),
+  formOrden: () => import('./pantallas/FormOrden'),
+  presupuestos: () => import('./pantallas/Presupuestos'),
+  presupuesto: () => import('./pantallas/Presupuesto'),
+  oc: () => import('./pantallas/OrdenesCompra'),
+  agenda: () => import('./pantallas/Agenda'),
+  clientes: () => import('./pantallas/Clientes'),
+  cliente: () => import('./pantallas/Cliente'),
+  stock: () => import('./pantallas/Stock'),
+  producto: () => import('./pantallas/Producto'),
+  compras: () => import('./pantallas/Compras'),
+  compra: () => import('./pantallas/Compra'),
+  plata: () => import('./pantallas/Plata'),
+  ajustes: () => import('./pantallas/Ajustes'),
+  escaner: () => import('./ui/Escaner'),
+  busqueda: () => import('./ui/Busqueda'),
+};
+const P = Object.fromEntries(Object.entries(cargas).map(([k, f]) => [k, lazy(f)]));
 
 export default function App() {
-  return (
-    <AvisosProvider>
-      <DatosProvider>
-        <Puerta />
-      </DatosProvider>
-    </AvisosProvider>
-  );
+  return <><Puerta /><Avisos /></>;
 }
 
 function Puerta() {
-  const { listo, usuario } = useDatos();
-  if (!listo) return <div className="cargando">Cargando el taller…</div>;
-  if (!usuario) return <Ingreso />;
-  return <Marco />;
+  const listo = useListo();
+  const sesion = useDato('sesion');
+  const error = useDato('error');
+  if (!listo) return <div className="arranque">{error ? 'No pudimos conectar con tus datos. Revisá la señal y volvé a abrir la app.' : 'Abriendo el taller…'}</div>;
+  return sesion ? <Marco /> : <Ingreso />;
 }
 
-// Qué ítem del menú se marca para cada pantalla.
-const SECCION = { trabajo: 'taller', presupuesto: 'presupuestos', cliente: 'clientes', producto: 'stock' };
-const EN_MAS = ['clientes', 'stock'];
+const MENU = [
+  ['taller', 'Taller', Wrench], ['agenda', 'Agenda', CalendarDays], ['presupuestos', 'Presupuestos', FileText], ['oc', 'Órdenes de compra', ClipboardCheck],
+  ['plata', 'Plata', Wallet],  ['clientes', 'Clientes', Users], ['stock', 'Stock', Package], ['compras', 'Compras', Truck], ['ajustes', 'Ajustes', Settings],
+];
+
+function useSenal() {
+  const [ok, setOk] = useState(navigator.onLine);
+  useEffect(() => {
+    const f = () => setOk(navigator.onLine);
+    window.addEventListener('online', f); window.addEventListener('offline', f);
+    return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f); };
+  }, []);
+  return ok;
+}
 
 function Marco() {
   const ruta = useRuta();
-  const { taller, usuario, salir } = useDatos();
+  const sesion = useDato('sesion');
+  const inventory = useDato('inventory');
+  const config = useDato('config');
+  const senal = useSenal();
   const [hoja, setHoja] = useState(null);
-  const seccion = SECCION[ruta.pantalla] || ruta.pantalla;
-  const actual = id => (seccion === id ? 'page' : undefined);
+  const [contexto, setContexto] = useState(null);
+  const { compu, alLado } = ruta;
+  const detras = partir(ruta.detras);
+  const seccion = alLado ? detras.pantalla : LISTA_DE[ruta.pantalla] || ruta.pantalla;
+  const marca = id => (seccion === id ? 'page' : undefined);
   const cerrar = () => setHoja(null);
-  const elegir = (...ruta) => { setHoja(null); ir(...ruta); };
+  const elegir = (...r) => { cerrar(); ir(...r); };
+  const menu = MENU.filter(([id]) => id !== 'ajustes' || esAdmin(sesion));
+  const reponer = inventory.filter(bajo).length;
+
+  useEffect(() => {
+    const escaner = e => { setContexto(e.detail); setHoja('escaner'); };
+    const tecla = e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setHoja('buscar'); return; }
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return;
+      if (e.key === 'Escape') cerrarDetalle();
+      else if (e.key === 'n') { e.preventDefault(); setHoja('nuevo'); }
+      else if (e.key === '/') { e.preventDefault(); setHoja('buscar'); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        // Flechas: pasa de fila en fila con el detalle siempre abierto al lado.
+        const filas = [...document.querySelectorAll('[data-fila]')].filter(f => f.offsetParent);
+        if (!filas.length) return;
+        e.preventDefault();
+        const i = filas.findIndex(f => f.getAttribute('aria-selected') === 'true');
+        const f = filas[i < 0 ? 0 : Math.min(filas.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+        f.click(); f.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    const buscar = () => setHoja('buscar');
+    window.addEventListener('tallercito:escanear', escaner);
+    window.addEventListener('tallercito:buscar', buscar);
+    window.addEventListener('keydown', tecla);
+    const adelantar = () => Object.values(cargas).forEach(f => f().catch(() => {}));
+    const t = setTimeout(adelantar, 1200);
+    return () => { clearTimeout(t); window.removeEventListener('tallercito:escanear', escaner); window.removeEventListener('tallercito:buscar', buscar); window.removeEventListener('keydown', tecla); };
+  }, []);
 
   return (
-    <div className="app">
-      <aside className="lateral" aria-label="Navegación">
-        <div className="logo">Tallercito</div>
-        <div className="taller">{taller.nombre || 'Mi taller'}</div>
-        <button className="btn principal" onClick={() => setHoja('nuevo')}><Icono n="mas" chico />Nuevo</button>
-        <button className="btn secundario" onClick={() => setHoja('escaner')}><Icono n="scan" chico />Escanear</button>
-        <nav>
-          <button onClick={() => ir('taller')} aria-current={actual('taller')}><Icono n="llave" />Taller</button>
-          <button onClick={() => ir('presupuestos')} aria-current={actual('presupuestos')}><Icono n="hoja" />Presupuestos</button>
-          <div className="grupo">Plata</div>
-          <button onClick={() => ir('caja')} aria-current={actual('caja')}><Icono n="plata" />Caja</button>
-          <button onClick={() => ir('clientes')} aria-current={actual('clientes')}><Icono n="gente" />Clientes</button>
-          <div className="grupo">Compras</div>
-          <button onClick={() => ir('stock')} aria-current={actual('stock')}><Icono n="caja" />Stock</button>
+    <div className={`marco ${alLado ? 'con-detalle' : ''}`}>
+      <aside className="lateral">
+        <div className="nombre">{config.tallerConfig?.nombre || 'Tallercito'}</div>
+        <button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Nuevo</button>
+        <button className="btn" onClick={() => { setContexto(null); setHoja('escaner'); }}><ScanLine />Escanear</button>
+        <button className="btn" onClick={() => setHoja('buscar')}><Search />Buscar<kbd>⌘K</kbd></button>
+        <nav aria-label="Secciones">
+          {menu.map(([id, titulo, I]) => (
+            <button key={id} onClick={() => ir(id)} aria-current={marca(id)}><I />{titulo}{id === 'stock' && reponer > 0 && <span className="cuenta" title="Para reponer">{reponer}</span>}</button>
+          ))}
         </nav>
-        <div className="usuario">
-          <span className="inicial">{(usuario.name || '?')[0]}</span>{usuario.name}
-          <button onClick={salir} aria-label="Salir" title="Salir" style={{ marginLeft: 'auto', color: '#AEB6BE' }}><Icono n="salir" chico /></button>
-        </div>
+        <button className="salir" onClick={salir}><LogOut />Salir ({sesion.name})</button>
       </aside>
 
       <main className="contenido">
-        <Pantalla ruta={ruta} abrirNuevo={() => setHoja('nuevo')} />
+        {!senal && <div className="sin-senal">Sin señal. Podés seguir: todo se guarda y se sube al volver la conexión.</div>}
+        {compu && alLado
+          ? <Red key={ruta.detras}><Suspense fallback={null}><Pantalla ruta={detras} nuevo={() => setHoja('nuevo')} /></Suspense></Red>
+          : <Red key={ruta.hash}><Suspense fallback={null}><Pantalla ruta={ruta} nuevo={() => setHoja('nuevo')} /></Suspense></Red>}
       </main>
+      {alLado && (
+        <aside className="cajon" aria-label="Detalle">
+          <button className="icono-btn cerrar-cajon" onClick={cerrarDetalle} aria-label="Cerrar detalle" title="Cerrar (Esc)"><X /></button>
+          <Red key={ruta.hash}><Suspense fallback={null}><Pantalla ruta={ruta} /></Suspense></Red>
+        </aside>
+      )}
 
-      <nav className="barra" aria-label="Navegación">
-        <button onClick={() => ir('taller')} aria-current={actual('taller')}><Icono n="llave" />Taller</button>
-        <button onClick={() => ir('presupuestos')} aria-current={actual('presupuestos')}><Icono n="hoja" />Presupuestos</button>
-        <button className="nuevo" onClick={() => setHoja('escaner')} aria-label="Escanear"><span className="circulo"><Icono n="scan" /></span></button>
-        <button onClick={() => ir('caja')} aria-current={actual('caja')}><Icono n="plata" />Caja</button>
-        <button onClick={() => setHoja('mas')} aria-current={EN_MAS.includes(seccion) ? 'page' : undefined}><Icono n="menu" />Más</button>
+      <nav className="barra" aria-label="Secciones">
+        <button onClick={() => ir('taller')} aria-current={marca('taller')}><Wrench />Taller</button>
+        <button onClick={() => ir('presupuestos')} aria-current={marca('presupuestos')}><FileText /><span>Presup.</span></button>
+        <button className="scan" onClick={() => { setContexto(null); setHoja('escaner'); }} aria-label="Escanear"><ScanLine /></button>
+        <button onClick={() => ir('plata')} aria-current={marca('plata')}><Wallet />Plata</button>
+        <button onClick={() => setHoja('mas')} aria-current={['agenda', 'oc', 'clientes', 'stock', 'compras', 'ajustes'].includes(seccion) ? 'page' : undefined}><Ellipsis />Más</button>
       </nav>
 
-      <Hoja abierta={hoja === 'nuevo'} alCerrar={cerrar} titulo="¿Qué querés cargar?">
-        <Opcion icono="auto" titulo="Entra un auto" detalle="Abre una orden de trabajo nueva" onClick={() => elegir('trabajo', 'nuevo')} />
-        <Opcion icono="hoja" titulo="Presupuesto" detalle="Para la municipalidad o un particular" onClick={() => elegir('presupuesto', 'nuevo')} />
-        <Opcion icono="gente" titulo="Cliente" detalle="Con su teléfono y sus vehículos" onClick={() => elegir('cliente', 'nuevo')} />
-        <Opcion icono="caja" titulo="Repuesto" detalle="Sumar un producto al stock" onClick={() => elegir('producto', 'nuevo')} />
+      <Hoja abierta={hoja === 'nuevo'} cerrar={cerrar} titulo="Nuevo">
+        <div className="lista">
+          <Opcion icono={Car} t="Entra un auto" d="Abre una orden de trabajo" onClick={() => elegir('orden', 'nueva')} />
+          <Opcion icono={CalendarDays} t="Turno" d="Anotalo en la agenda" onClick={() => elegir('agenda', 'nuevo')} />
+          <Opcion icono={FileText} t="Presupuesto" d="Para la municipalidad o un particular" onClick={() => elegir('presupuesto', 'nuevo')} />
+          <Opcion icono={Wallet} t="Gasto" d="Alquiler, luz, herramientas" onClick={() => elegir('plata', 'gasto')} />
+          <Opcion icono={Truck} t="Compra de repuestos" d="Suma al stock y actualiza costos" onClick={() => elegir('compra', 'nueva')} />
+          <Opcion icono={Users} t="Cliente" onClick={() => elegir('cliente', 'nuevo')} />
+          <Opcion icono={Package} t="Repuesto" onClick={() => elegir('producto', 'nuevo')} />
+        </div>
       </Hoja>
 
-      <Hoja abierta={hoja === 'mas'} alCerrar={cerrar} titulo="Más">
-        <Opcion icono="gente" titulo="Clientes" detalle="Vehículos, historial y lo que deben" onClick={() => elegir('clientes')} />
-        <Opcion icono="caja" titulo="Stock" detalle="Repuestos, ubicaciones y qué reponer" onClick={() => elegir('stock')} />
-        <Opcion icono="salir" titulo="Salir" detalle={`Ingresaste como ${usuario.name}`} onClick={() => { setHoja(null); salir(); }} />
+      <Hoja abierta={hoja === 'mas'} cerrar={cerrar} titulo="Más">
+        <div className="lista">
+          <Opcion icono={Search} t="Buscar" d="Patente, cliente, orden o repuesto" onClick={() => setHoja('buscar')} />
+          {menu.filter(([id]) => !['taller', 'presupuestos', 'plata'].includes(id)).map(([id, t, I]) => <Opcion key={id} icono={I} t={t} d={id === 'stock' && reponer ? `${reponer} para reponer` : ''} onClick={() => elegir(id)} />)}
+          <Opcion icono={LogOut} t="Salir" d={`Entraste como ${sesion.name}`} onClick={salir} />
+        </div>
       </Hoja>
 
-      <Escaner abierto={hoja === 'escaner'} alCerrar={cerrar} />
+      <Suspense fallback={null}>
+        {hoja === 'escaner' && <P.escaner cerrar={cerrar} contexto={contexto} />}
+        {hoja === 'buscar' && <P.busqueda cerrar={cerrar} />}
+      </Suspense>
     </div>
   );
 }
 
-function Opcion({ icono, titulo, detalle, onClick }) {
-  return (
-    <button className="opcion" onClick={onClick}>
-      <span className="ico-caja"><Icono n={icono} /></span>
-      <span><strong>{titulo}</strong><span className="d">{detalle}</span></span>
-    </button>
-  );
+function Opcion({ icono: I, t, d, onClick }) {
+  return <button className="fila" onClick={onClick}><span className="ico azul"><I /></span><span className="medio"><span className="t">{t}</span>{d && <span className="d">{d}</span>}</span></button>;
 }
 
-function Pantalla({ ruta, abrirNuevo }) {
-  const { pantalla, id, extra } = ruta;
+function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
+  const sesion = useDato('sesion');
+  const clave = `${pantalla}/${id}/${extra}`;
   switch (pantalla) {
-    case 'trabajo':
-      if (id === 'nuevo') return <FormOrden key={extra} tipo="trabajo" patente={extra} />;
-      if (extra === 'editar') return <FormOrden tipo="trabajo" id={id} />;
-      return <Trabajo id={id} />;
-    case 'presupuestos': return <Presupuestos />;
-    case 'presupuesto':
-      if (id === 'nuevo') return <FormOrden tipo="presupuesto" />;
-      if (extra === 'editar') return <FormOrden tipo="presupuesto" id={id} />;
-      return <Presupuesto id={id} />;
-    case 'clientes': return <Clientes />;
-    case 'cliente': return <Cliente id={id} />;
-    case 'stock': return <Stock />;
-    case 'producto': return <Producto id={id} />;
-    case 'caja': return <Caja />;
-    default: return <Taller abrirNuevo={abrirNuevo} />;
+    case 'orden': return id === 'nueva' ? <P.formOrden key={clave} tipo="orden" patente={extra} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="orden" id={id} /> : <P.orden key={id} id={id} />;
+    case 'presupuestos': return <P.presupuestos />;
+    case 'agenda': return <P.agenda key={id === 'nuevo' ? 'nuevo' : 'agenda'} vista={id} />;
+    case 'oc': return <P.oc />;
+    case 'presupuesto': return id === 'nuevo' ? <P.formOrden key={clave} tipo="presupuesto" patente={extra} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="presupuesto" id={id} /> : <P.presupuesto key={id} id={id} />;
+    case 'clientes': return <P.clientes />;
+    case 'cliente': return <P.cliente key={id} id={id} />;
+    case 'stock': return <P.stock />;
+    case 'producto': return <P.producto key={id} id={id} />;
+    case 'compras': return <P.compras />;
+    case 'compra': return <P.compra key={id} id={id} />;
+    case 'plata': return <P.plata key={id === 'gasto' ? 'gasto' : 'plata'} vista={id} />;
+    case 'ajustes': return esAdmin(sesion) ? <P.ajustes /> : <Taller nuevo={nuevo} />;
+    default: return <Taller nuevo={nuevo} />;
+  }
+}
+
+// Si una pantalla falla, el resto sigue andando.
+class Red extends Component {
+  state = { mal: false };
+  static getDerivedStateFromError() { return { mal: true }; }
+  componentDidCatch(e) { console.error(e); }
+  render() {
+    if (!this.state.mal) return this.props.children;
+    return <div className="vacio"><strong>Esta pantalla no se pudo abrir</strong><p>Tus datos están bien. Recargá para seguir.</p><button className="btn primario" onClick={() => location.reload()}>Recargar</button></div>;
   }
 }

@@ -1,64 +1,45 @@
-import { useMemo, useState } from 'react';
-import { useDatos } from '../datos';
-import { Icono, Patente, ir } from '../componentes/base';
-import { plata, buscar, etapaDe, textoEstado, totalDe } from '../util';
-
-const CLASE = { enviado: 'visto', oc: 'aceptado', trabajo: 'enviado', facturado: 'visto', cobrado: 'aceptado' };
-
-const FILTROS = [
-  { id: 'abiertos', titulo: 'Todo lo abierto', f: b => etapaDe(b) !== 'cobrado' },
-  { id: 'enviado', titulo: 'Esperan orden de compra', f: b => etapaDe(b) === 'enviado' },
-  { id: 'oc', titulo: 'Con orden de compra', f: b => etapaDe(b) === 'oc' },
-  { id: 'facturado', titulo: 'Facturado sin cobrar', f: b => etapaDe(b) === 'facturado' },
-  { id: 'todos', titulo: 'Todos', f: () => true },
-];
+import { useState } from 'react';
+import { FileText, Plus } from 'lucide-react';
+import { useDato } from '../nucleo/almacen';
+import { etapaDe, ETAPAS, buscar, plata, totalDe, fechaCorta, aFecha } from '../nucleo/reglas';
+import { Cabecera, Buscador, Pestanas, Patente, Vacio, Estado } from '../ui/piezas';
+import Tabla from '../ui/Tabla';
+import { ir, useCompu } from '../ui/ruta';
 
 export default function Presupuestos() {
-  const { budgets } = useDatos();
-  const [filtro, setFiltro] = useState('abiertos');
+  const budgets = useDato('budgets');
   const [q, setQ] = useState('');
-
-  const ordenados = useMemo(() => [...budgets].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0) || String(b.budgetNumber).localeCompare(String(a.budgetNumber))), [budgets]);
-  const elegido = FILTROS.find(x => x.id === filtro);
-  const lista = ordenados.filter(elegido.f).filter(b => buscar(q, b.plate, b.clientName, b.vehicle, b.budgetNumber, b.interno, b.oc?.numero));
-
+  const compu = useCompu();
+  const [vista, setVista] = useState('enviado');
+  const grupo = b => ({ enviado: 'enviado', oc: 'oc' }[etapaDe(b)] || 'hechos');
+  const cuenta = g => budgets.filter(b => grupo(b) === g).length;
+  const lista = budgets.filter(b => (q ? buscar(q, b.plate, b.clientName, b.vehicle, b.budgetNumber, b.oc?.numero, b.interno) : vista === 'todos' || grupo(b) === vista))
+    .sort((a, b) => aFecha(b.createdAt || b.date) - aFecha(a.createdAt || a.date));
   return (
-    <section aria-label="Presupuestos">
-      <div className="encabezado">
-        <div><h1>Presupuestos</h1><p>{budgets.filter(b => etapaDe(b) === 'enviado').length} esperando orden de compra</p></div>
-        <button className="btn principal" onClick={() => ir('presupuesto', 'nuevo')}><Icono n="mas" chico />Nuevo</button>
-      </div>
-      <label className="buscador">
-        <Icono n="lupa" chico />
-        <input type="search" placeholder="Patente, interno, cliente u orden de compra" aria-label="Buscar presupuesto" value={q} onChange={e => setQ(e.target.value)} />
-      </label>
-      <div className="filtros" role="group" aria-label="Filtrar presupuestos">
-        {FILTROS.map(x => {
-          const n = x.id === 'todos' || x.id === 'abiertos' ? null : budgets.filter(x.f).length;
-          return <button key={x.id} className="chip" aria-pressed={filtro === x.id} onClick={() => setFiltro(x.id)}>{x.titulo}{n ? ` (${n})` : ''}</button>;
-        })}
-      </div>
-      <div className="lista">
-        {lista.length ? lista.map(b => (
-          <button className="renglon apilado" key={b.id} onClick={() => ir('presupuesto', b.id)}>
-            <Patente p={b.plate} />
-            <span className="cuerpo">
-              <span className="titulo" style={{ display: 'block' }}>{b.clientName || 'Sin cliente'}{b.dependencia ? `, ${b.dependencia}` : ''}</span>
-              <span className="detalle">{[b.vehicle, b.interno && `interno ${b.interno}`].filter(Boolean).join(', ')}{b.description ? `. ${b.description}` : ''}</span>
-              <span style={{ display: 'block', marginTop: 6 }}><span className={`estado-presu ${CLASE[etapaDe(b)]}`}>{textoEstado(b)}</span></span>
-            </span>
-            <span className="lado">
-              <span className="num" style={{ fontWeight: 700, fontSize: 19 }}>{plata(b.oc?.monto || totalDe(b))}</span>
-              <span className="detalle" style={{ display: 'block' }}>N.º {b.budgetNumber || 's/n'}</span>
-            </span>
-          </button>
-        )) : (
-          <div className="vacio">
-            <p>{q ? 'Nada coincide con la búsqueda.' : `No hay presupuestos en "${elegido.titulo.toLowerCase()}".`}</p>
-            {!q && filtro !== 'todos' && <button className="btn tenue" onClick={() => setFiltro('todos')}>Ver todos</button>}
-          </div>
-        )}
-      </div>
-    </section>
+    <div className="angosta">
+      <Cabecera titulo="Presupuestos"><button className="btn primario" onClick={() => ir('presupuesto', 'nuevo')}><Plus />Nuevo</button></Cabecera>
+      <Buscador valor={q} cambiar={setQ} placeholder="Patente, cliente u orden de compra" />
+      {!q && <Pestanas etiqueta="Etapa" valor={vista} cambiar={setVista} opciones={[{ id: 'enviado', titulo: 'Esperando', cuenta: cuenta('enviado') }, { id: 'oc', titulo: 'Con orden de compra', cuenta: cuenta('oc') }, { id: 'hechos', titulo: 'Aprobados' }, { id: 'todos', titulo: 'Todos' }]} />}
+      {!lista.length ? <Vacio icono={FileText} titulo={q ? 'Nada coincide con la búsqueda' : vista === 'enviado' ? 'No hay presupuestos esperando respuesta' : vista === 'oc' ? 'No hay órdenes de compra para empezar' : vista === 'todos' ? 'Todavía no hiciste presupuestos' : 'Todavía no se aprobó ninguno'} /> : compu ? (
+        <Tabla filas={lista} abrir={b => ['presupuesto', b.id]} columnas={[
+          { id: 'n', t: 'N.º', ver: b => Number(b.budgetNumber) || '', valor: b => Number(b.budgetNumber) || 0, extra: true },
+          { id: 'f', t: 'Fecha', ver: b => fechaCorta(b.createdAt || b.date), valor: b => +aFecha(b.createdAt || b.date) },
+          { id: 'v', t: 'Vehículo', ver: b => <>{b.vehicle || 'Vehículo'}<span className="d">{b.clientName}{b.interno && `, interno ${b.interno}`}</span></>, valor: b => b.vehicle || '' },
+          { id: 'd', t: 'Trabajo', ver: b => <span className="recorte">{b.description}</span>, extra: true },
+          { id: 'p', t: 'Patente', ver: b => <Patente p={b.plate} />, extra: true },
+          { id: 'e', t: 'Etapa', ver: b => <Estado tipo={etapaDe(b)}>{ETAPAS.find(e => e.id === etapaDe(b)).titulo}</Estado>, valor: b => ETAPAS.findIndex(e => e.id === etapaDe(b)) },
+          { id: 't', t: 'Total', ver: b => plata(b.oc?.monto || totalDe(b)), valor: b => b.oc?.monto || totalDe(b), num: true }]} />
+      ) : (
+        <div className="lista">
+          {lista.map(b => (
+            <button className="fila" key={b.id} onClick={() => ir('presupuesto', b.id)}>
+              <span className="medio"><span className="t">{b.vehicle || 'Vehículo'}</span><span className="d">{b.clientName}{b.interno && `, interno ${b.interno}`}. {b.oc?.numero ? `OC ${b.oc.numero}` : `Enviado el ${fechaCorta(b.createdAt || b.date)}`}</span>
+                {(q || vista === 'hechos') && <Estado tipo={etapaDe(b)}>{ETAPAS.find(e => e.id === etapaDe(b)).titulo}</Estado>}</span>
+              <span className="fin">{plata(b.oc?.monto || totalDe(b))}<Patente p={b.plate} /></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

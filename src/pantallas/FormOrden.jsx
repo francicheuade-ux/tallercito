@@ -1,259 +1,199 @@
-import { useMemo, useState } from 'react';
-import { useDatos } from '../datos';
-import { Icono, Patente, Campo, Contador, ir, volver, useAviso } from '../componentes/base';
-import { ESTADOS, plata, totalItems, normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, buscar } from '../util';
-import { NoEncontrado } from './Trabajo';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { ScanLine, Plus, X, Building2, User } from 'lucide-react';
+import { useDato } from '../nucleo/almacen';
+import { crearOrden, actualizarOrden, crearPresupuesto, actualizarPresupuesto, guardarTurno, guardarCliente, guardarVehiculo } from '../nucleo/acciones';
+import { normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, buscar, num, plata, totalItems, itemsLimpios, juntar } from '../nucleo/reglas';
+import { Cabecera, Campo, Plata, Patente, Pestanas, Vacio } from '../ui/piezas';
+import EditorItems from '../ui/EditorItems';
+import { ElegirArmado } from '../ui/Armados';
+import { hallazgos, textoHallazgo } from '../nucleo/proceso';
+import { escanear, hacer, avisar } from '../ui/avisos';
+import { reemplazar, useCompu } from '../ui/ruta';
+import { verPresupuesto } from '../nucleo/imprimir';
 
-const num = v => Number(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0;
+const FRECUENTES = ['Service', 'Frenos', 'Embrague', 'Tren delantero', 'Electricidad', 'Batería', 'Correa de distribución', 'Diagnóstico'];
 
-// Formulario compartido: orden de trabajo y presupuesto usan los mismos datos.
-export default function FormOrden({ tipo, id, patente = '' }) {
-  const d = useDatos();
-  const avisar = useAviso();
-  const esTrabajo = tipo === 'trabajo';
-  const original = id ? (esTrabajo ? d.repairs : d.budgets).find(x => x.id === id) : null;
+// desde: una patente, un turno (t:id) o una orden con cosas para presupuestar (o:id).
+export default function FormOrden({ tipo, id, patente: desde = '' }) {
+  const repairs = useDato('repairs'), budgets = useDato('budgets'), vehicles = useDato('vehicles'), clients = useDato('clients');
+  const empresas = useDato('config').tallerConfig?.empresas || [];
+  const esOrden = tipo === 'orden';
+  const turno = useDato('appointments').find(t => desde === `t:${t.id}`);
+  const deOrden = desde.startsWith('o:') && repairs.find(r => r.id === desde.slice(2));
+  const patente = turno || deOrden ? '' : /^[to]:/.test(desde) ? '' : desde;
+  const original = id && (esOrden ? repairs : budgets).find(x => x.id === id);
 
-  const [f, setF] = useState(() => ({
-    plate: patente ? formatearPatente(patente) : '', vehicle: '', km: '', clientId: '', clientName: '', clientPhone: '', description: '', notes: '',
-    partsUsed: [], laborCost: '', status: 'pendiente', vehicleId: '', interno: '', dependencia: '', empresaId: '1',
-    ...(original || {}),
-  }));
-  const [nuevoAuto, setNuevoAuto] = useState({ make: '', model: '', year: '' });
-  const [qCliente, setQCliente] = useState(original?.clientName || '');
-  const [clienteNuevo, setClienteNuevo] = useState(null);
-  const [qProd, setQProd] = useState('');
-  const [errores, setErrores] = useState({});
-  const [guardando, setGuardando] = useState(false);
+  const [f, setF] = useState(() => {
+    const o = original || (deOrden ? { plate: deOrden.plate, vehicle: deOrden.vehicle, km: deOrden.km, interno: deOrden.interno, dependencia: deOrden.dependencia, clientId: deOrden.clientId, clientName: deOrden.clientName, description: hallazgos(deOrden).map(textoHallazgo).join('\n') }
+      : turno ? { plate: turno.plate, vehicle: turno.vehicle, clientId: turno.clientId, description: turno.motivo } : {});
+    const items = [...(o.partsUsed || []), ...(o.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: e.price }))];
+    return { plate: o.plate || formatearPatente(patente), vehicle: o.vehicle || '', km: o.km || '', interno: o.interno || '', dependencia: o.dependencia || '', clientId: o.clientId || '', clientName: o.clientName || '',
+      description: o.description || '', notes: o.notes || '', items, laborCost: o.laborCost || '', empresaId: o.empresaId || empresas[0]?.id || '1', showDetail: o.showDetail !== false };
+  });
+  const [auto, setAuto] = useState({ make: '', model: '', year: '' });
+  const [nuevo, setNuevo] = useState(() => (turno && !turno.clientId && turno.clientName ? { name: turno.clientName, phone: turno.phone || '', tipo: 'particular' } : null)); // cliente nuevo
+  const [qCliente, setQCliente] = useState('');
+  const [conPrecio, setConPrecio] = useState(!esOrden || !!original);
+  const [err, setErr] = useState({});
+  const [ocupado, setOcupado] = useState(false);
+  const compu = useCompu();
+  // Si el presupuesto ya tiene una orden abierta con los mismos renglones, los cambios pueden pasar también ahí.
+  const orden = !esOrden && original?.repairId && repairs.find(r => r.id === original.repairId && r.status !== 'entregado');
+  const renglones = x => JSON.stringify([itemsLimpios([...(x.partsUsed || []), ...(x.extras || []).map(e => ({ name: e.desc, qty: e.qty || 1, cost: e.price }))]), num(x.laborCost)]);
+  const [tambien, setTambien] = useState(() => !!orden && renglones(orden) === renglones(original));
+  const set = c => { setF(x => ({ ...x, ...c })); setErr({}); };
 
-  const set = cambios => { setF(x => ({ ...x, ...cambios })); setErrores({}); };
+  const placa = normalizarPatente(f.plate);
+  const vehiculo = useMemo(() => (placa.length >= 6 ? vehicles.find(v => normalizarPatente(v.plate) === placa) : null), [placa, vehicles]);
+  const abierta = esOrden && !original && placa.length >= 6 && repairs.find(r => r.status !== 'entregado' && normalizarPatente(r.plate) === placa);
+  // Auto conocido: su dueño se completa solo, salvo que se elija otro.
+  const delAuto = !original && vehiculo && clients.find(c => c.id === vehiculo.clientId);
+  const cliente = clients.find(c => c.id === f.clientId) || (!nuevo && f.clientId !== null && delAuto) || null;
+  const organismo = nuevo ? nuevo.tipo === 'organismo' : esOrganismo(cliente || { name: f.clientName });
+  const interno = f.interno || vehiculo?.interno || '', dependencia = f.dependencia || vehiculo?.dependencia || '';
+  const total = totalItems(f.items.map(i => ({ qty: num(i.qty), cost: num(i.cost) }))) + num(f.laborCost);
 
-  const vehiculoEncontrado = useMemo(() => {
-    const p = normalizarPatente(f.plate);
-    return p.length >= 6 ? d.vehicles.find(v => normalizarPatente(v.plate) === p) : null;
-  }, [f.plate, d.vehicles]);
-  const vehiculoVinculado = d.vehicles.find(v => v.id === f.vehicleId);
-  const cliente = d.clients.find(c => c.id === f.clientId);
-  const organismo = clienteNuevo ? clienteNuevo.tipo === 'organismo' : esOrganismo(cliente) || /municip/i.test(f.clientName);
-
-  const usarVehiculo = v => {
-    const c = d.clients.find(x => x.id === v.clientId);
-    set({ vehicleId: v.id, plate: v.plate, vehicle: descripcionVehiculo(v), km: f.km || v.km || '', interno: v.interno || '', dependencia: v.dependencia || '',
-      ...(c ? { clientId: c.id, clientName: c.name, clientPhone: c.phone || '' } : {}) });
-    if (c) setQCliente(c.name);
-  };
-
-  const sugerenciasCliente = qCliente && !f.clientId
-    ? d.clients.filter(c => buscar(qCliente, c.name, c.phone)).slice(0, 6) : [];
-  const sugerenciasProd = qProd
-    ? d.inventory.filter(p => buscar(qProd, p.name, p.sku, p.barcode, p.location)).slice(0, 8) : [];
-
-  const agregarItem = it => {
-    set({ partsUsed: [...f.partsUsed, it] });
-    setQProd('');
-  };
-  const cambiarItem = (i, cambios) => set({ partsUsed: f.partsUsed.map((it, j) => (j === i ? { ...it, ...cambios } : it)) });
-  const quitarItem = i => set({ partsUsed: f.partsUsed.filter((_, j) => j !== i) });
-
-  const total = totalItems(f.partsUsed) + num(f.laborCost);
+  if (id && !original) return <Vacio titulo="No encontramos lo que buscás" />;
 
   const guardar = async e => {
     e.preventDefault();
-    const err = {};
-    if (!normalizarPatente(f.plate) && !f.vehicle && !nuevoAuto.make) err.plate = 'Poné la patente o al menos qué vehículo es.';
-    if (!f.clientId && !clienteNuevo?.name?.trim() && !qCliente.trim()) err.cliente = 'Elegí un cliente o creá uno nuevo.';
-    if (!esTrabajo && !f.description.trim() && !f.partsUsed.length) err.description = 'Contá qué incluye el presupuesto.';
-    if (Object.keys(err).length) { setErrores(err); return; }
-    setGuardando(true);
-    try {
-      // Cliente
-      let clientId = f.clientId, clientName = f.clientName, clientPhone = f.clientPhone;
-      if (!clientId) {
-        const c = clienteNuevo || { name: qCliente.trim(), phone: '', tipo: 'particular' };
-        clientId = await d.guardarCliente({ name: c.name.trim(), phone: c.phone || '', tipo: c.tipo || 'particular' });
-        clientName = c.name.trim(); clientPhone = c.phone || '';
+    const er = {};
+    if (!placa && !f.vehicle && !auto.make.trim() && !auto.model.trim()) er.plate = 'Poné la patente o qué auto es.';
+    if (!cliente && !nuevo?.name.trim() && !f.clientName) er.cliente = 'Elegí un cliente o cargá uno nuevo.';
+    if (!f.description.trim()) er.description = esOrden ? 'Contá qué hay que hacer.' : 'Contá qué incluye.';
+    if (f.items.some(i => !i.name?.trim())) er.items = 'Hay un repuesto sin nombre.';
+    setErr(er);
+    if (Object.keys(er).length) { avisar(Object.values(er)[0], 'error'); return; }
+    setOcupado(true);
+    const destino = await hacer(async () => {
+      let c = cliente;
+      if (!c && nuevo) c = { ...nuevo, name: nuevo.name.trim() };
+      if (c && !c.id) c.id = await guardarCliente(c);
+      const datosAuto = { km: f.km, interno, dependencia };
+      let vehicleId = vehiculo?.id || original?.vehicleId || '', vehicle = (vehiculo && descripcionVehiculo(vehiculo)) || f.vehicle || descripcionVehiculo(auto);
+      if (original && f.vehicle && normalizarPatente(original.plate) === placa) vehicle = f.vehicle;
+      if (vehiculo) {
+        const cambios = Object.fromEntries(Object.entries(datosAuto).filter(([k, v]) => v && v !== vehiculo[k]));
+        if (!clients.some(x => x.id === vehiculo.clientId) && c?.id) Object.assign(cambios, { clientId: c.id, clientName: c.name });
+        if (Object.keys(cambios).length) await guardarVehiculo({ id: vehiculo.id, ...cambios });
+      } else if (placa || auto.make || auto.model || (!original && f.vehicle)) {
+        if (!original || normalizarPatente(original.plate) !== placa) vehicleId = await guardarVehiculo({ ...(auto.make || auto.model ? auto : { make: f.vehicle }), plate: formatearPatente(f.plate), clientId: c?.id || '', clientName: c?.name || f.clientName, ...datosAuto });
       }
-      // Vehículo
-      let vehicleId = f.vehicleId || vehiculoEncontrado?.id || '';
-      let vehicle = f.vehicle;
-      if (!vehicleId && (normalizarPatente(f.plate) || nuevoAuto.make)) {
-        vehicle = descripcionVehiculo(nuevoAuto) || f.vehicle;
-        vehicleId = await d.guardarVehiculo({ ...nuevoAuto, plate: formatearPatente(f.plate), km: f.km, clientId, clientName, interno: f.interno, dependencia: f.dependencia });
-      } else if (vehicleId) {
-        const v = d.vehicles.find(x => x.id === vehicleId);
-        if (v) {
-          vehicle = vehicle || descripcionVehiculo(v);
-          const cambios = {};
-          if (f.km && f.km !== v.km) cambios.km = f.km;
-          if (f.interno !== (v.interno || '')) cambios.interno = f.interno;
-          if (f.dependencia !== (v.dependencia || '')) cambios.dependencia = f.dependencia;
-          if (Object.keys(cambios).length) await d.guardarVehiculo({ id: v.id, ...cambios });
-        }
-      }
-      const datos = {
-        plate: formatearPatente(f.plate), vehicle, km: f.km, vehicleId, interno: f.interno, dependencia: f.dependencia,
-        clientId, clientName, clientPhone, description: f.description, notes: f.notes,
-        partsUsed: f.partsUsed.map(it => ({ ...it, qty: num(it.qty) || 1, cost: num(it.cost) })), laborCost: num(f.laborCost),
-      };
-      if (esTrabajo) {
-        if (original) { await d.actualizarTrabajo(original.id, { ...datos, status: f.status }); avisar('Trabajo actualizado'); ir('trabajo', original.id); }
-        else { const { id: nuevo, orderNumber } = await d.crearTrabajo({ ...datos, status: f.status }); avisar(`Orden ${orderNumber.replace('ORD-', '')} abierta`); ir('trabajo', nuevo); }
-      } else {
-        if (original) { await d.actualizarPresupuesto(original.id, { ...datos, empresaId: f.empresaId }); avisar('Presupuesto actualizado'); ir('presupuesto', original.id); }
-        else { const nuevo = await d.crearPresupuesto({ ...datos, empresaId: f.empresaId }); avisar('Presupuesto guardado'); ir('presupuesto', nuevo); }
-      }
-    } catch (er) {
-      console.error(er);
-      avisar('No se pudo guardar. Revisá la conexión y probá de nuevo.', 'error');
-      setGuardando(false);
-    }
+      const datos = { plate: formatearPatente(f.plate), vehicle, vehicleId, ...datosAuto, km: f.km || vehiculo?.km || '', clientId: c?.id || '', clientName: c?.name || f.clientName, clientPhone: c?.phone || original?.clientPhone || '',
+        description: f.description.trim(), notes: f.notes.trim(), partsUsed: itemsLimpios(f.items), laborCost: num(f.laborCost) };
+      if (esOrden) { if (original) { await actualizarOrden(id, datos); return ['orden', id]; } const nueva = await crearOrden({ ...datos, ...(turno?.mecanico ? { mecanico: turno.mecanico } : {}) }); if (turno) await guardarTurno({ id: turno.id, estado: 'llego', repairId: nueva }); return ['orden', nueva]; }
+      const p = { ...datos, empresaId: f.empresaId, showDetail: f.showDetail, extras: [] };
+      if (original) {
+        await actualizarPresupuesto(id, p);
+        if (orden && tambien) await actualizarOrden(orden.id, datos);
+        return ['presupuesto', id]; }
+      return ['presupuesto', await crearPresupuesto(p)];
+    }, original ? 'Cambios guardados' : esOrden ? 'Orden abierta' : 'Presupuesto guardado');
+    if (destino) reemplazar(...destino); else setOcupado(false);
   };
 
-  if (id && !original) return <NoEncontrado />;
-  const titulo = esTrabajo ? (original ? 'Editar trabajo' : 'Entra un auto') : (original ? 'Editar presupuesto' : 'Nuevo presupuesto');
-  const empresas = d.taller.empresas || [];
+  const sugeridos = qCliente.trim() ? clients.filter(c => buscar(qCliente, c.name, c.phone)).slice(0, 5) : [];
+  const titulo = esOrden ? (original ? 'Editar orden' : 'Entra un auto') : (original ? 'Editar presupuesto' : 'Nuevo presupuesto');
 
   return (
-    <section aria-label={titulo}>
-      <button className="volver" onClick={() => volver(esTrabajo ? 'taller' : 'presupuestos')}><Icono n="atras" chico />Volver</button>
-      <div className="encabezado"><div><h1>{titulo}</h1></div></div>
-      <form className="ficha" onSubmit={guardar} noValidate>
-        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <div className="bloque formulario">
-            <h2>Vehículo</h2>
-            <Campo etiqueta="Patente" error={errores.plate}>
-              <input className="patente-input" value={f.plate} onChange={e => set({ plate: e.target.value, vehicleId: '' })} placeholder="AE 512 KD" autoComplete="off" />
-            </Campo>
-            {vehiculoEncontrado && !f.vehicleId && (
-              <div className="sugerencias">
-                <button type="button" onClick={() => usarVehiculo(vehiculoEncontrado)}>
-                  <Patente p={vehiculoEncontrado.plate} />
-                  <span><strong>{descripcionVehiculo(vehiculoEncontrado) || 'Vehículo'}</strong><br /><span className="nota">{vehiculoEncontrado.clientName}. Tocá para usar sus datos.</span></span>
-                </button>
-              </div>
-            )}
-            {vehiculoVinculado ? (
-              <p className="nota">{descripcionVehiculo(vehiculoVinculado) || f.vehicle}, de {vehiculoVinculado.clientName || 'sin cliente'}.</p>
-            ) : !vehiculoEncontrado && (
-              <div className="fila-campos tres">
-                <Campo etiqueta="Marca"><input value={nuevoAuto.make} onChange={e => setNuevoAuto(a => ({ ...a, make: e.target.value }))} placeholder="Ford" /></Campo>
-                <Campo etiqueta="Modelo"><input value={nuevoAuto.model} onChange={e => setNuevoAuto(a => ({ ...a, model: e.target.value }))} placeholder="Ranger" /></Campo>
-                <Campo etiqueta="Año"><input inputMode="numeric" value={nuevoAuto.year} onChange={e => setNuevoAuto(a => ({ ...a, year: e.target.value }))} placeholder="2019" /></Campo>
-              </div>
-            )}
-            <div className="fila-campos">
-              <Campo etiqueta="Kilómetros"><input inputMode="numeric" value={f.km} onChange={e => set({ km: e.target.value })} /></Campo>
-              {organismo && <Campo etiqueta="N.º de interno"><input value={f.interno} onChange={e => set({ interno: e.target.value })} placeholder="34" /></Campo>}
+    <form className={esOrden ? 'editor' : 'editor con-papel'} onSubmit={guardar} noValidate>
+      <Cabecera titulo={titulo} atras={[esOrden ? 'taller' : 'presupuestos']} />
+      <div className="editor-cuerpo">
+      <div className="pila editor-campos">
+        <section className="panel formulario">
+          <Campo etiqueta="Patente" error={err.plate}>
+            <span className="con-boton">
+              <input className="patente-input" value={f.plate} onChange={e => set({ plate: e.target.value })} onBlur={() => set({ plate: formatearPatente(f.plate) })} placeholder="AE 512 KD" autoComplete="off" autoCapitalize="characters" spellCheck="false" autoFocus={!original && !desde} />
+              <button type="button" className="btn gris" onClick={() => escanear({ alPatente: p => set({ plate: formatearPatente(p) }) })} aria-label="Leer patente con la cámara"><ScanLine /></button>
+            </span>
+          </Campo>
+          {abierta && <div className="alerta"><span>Este auto ya tiene una orden abierta. <button type="button" className="enlace" style={{ minHeight: 0 }} onClick={() => reemplazar('orden', abierta.id)}>Ver esa orden</button></span></div>}
+          {vehiculo ? (
+            <div className="elegido"><span className="medio"><b>{descripcionVehiculo(vehiculo) || f.vehicle || 'Vehículo'}</b><br /><span className="suave chica">Ya pasó por el taller</span></span><Patente p={vehiculo.plate} /></div>
+          ) : original?.vehicle || ((turno || deOrden) && f.vehicle) || (turno?.vehicle && !vehiculo) ? (
+            <Campo etiqueta="Vehículo"><input value={f.vehicle} onChange={e => set({ vehicle: e.target.value })} /></Campo>
+          ) : (
+            <div className="trio">
+              <Campo etiqueta="Marca"><input value={auto.make} onChange={e => setAuto({ ...auto, make: e.target.value })} placeholder="Ford" list="marcas" /></Campo>
+              <Campo etiqueta="Modelo"><input value={auto.model} onChange={e => setAuto({ ...auto, model: e.target.value })} placeholder="Ranger" /></Campo>
+              <Campo etiqueta="Año"><input inputMode="numeric" value={auto.year} onChange={e => setAuto({ ...auto, year: e.target.value })} placeholder="2020" /></Campo>
+              <datalist id="marcas">{[...new Set([...vehicles.map(v => v.make?.trim()), 'Ford', 'Fiat', 'Volkswagen', 'Chevrolet', 'Renault', 'Peugeot', 'Toyota', 'Citroën', 'Mercedes-Benz', 'Iveco'])].filter(Boolean).map(m => <option key={m} value={m} />)}</datalist>
             </div>
-            {organismo && <Campo etiqueta="Dependencia"><input value={f.dependencia} onChange={e => set({ dependencia: e.target.value })} placeholder="Obras Públicas" /></Campo>}
-          </div>
+          )}
+          <Campo etiqueta="Kilómetros"><input inputMode="numeric" value={f.km} onChange={e => set({ km: e.target.value })} placeholder={vehiculo?.km ? `La última vez: ${vehiculo.km}` : ''} /></Campo>
+        </section>
 
-          <div className="bloque formulario">
-            <h2>Cliente</h2>
-            {f.clientId ? (
-              <div className="cliente">
-                <div><strong>{f.clientName}</strong>{cliente?.phone && <div className="nota">{cliente.phone}</div>}</div>
-                <button type="button" className="btn tenue chico" onClick={() => { set({ clientId: '', clientName: '' }); setQCliente(''); }}>Cambiar</button>
+        <section className="panel formulario">
+          <h2 style={{ margin: 0 }}>Cliente</h2>
+          {cliente || (original && f.clientName && !nuevo && f.clientId !== null) ? (
+            <div className="elegido"><span className="medio"><b>{cliente?.name || f.clientName}</b>{cliente?.phone && <><br /><span className="suave chica">{cliente.phone}</span></>}</span>
+              <button type="button" className="btn chico" onClick={() => { set({ clientId: null, clientName: '' }); }}>Cambiar</button></div>
+          ) : nuevo ? (
+            <>
+              <div className="con-boton" style={{ alignItems: 'end' }}>
+                <Campo etiqueta="Nombre" error={err.cliente} className="crece"><input value={nuevo.name} onChange={e => { setNuevo({ ...nuevo, name: e.target.value }); setErr({}); }} autoFocus /></Campo>
+                <button type="button" className="icono-btn" onClick={() => setNuevo(null)} aria-label="Cancelar cliente nuevo"><X /></button>
               </div>
-            ) : clienteNuevo ? (
-              <>
-                <Campo etiqueta="Nombre" error={errores.cliente}><input value={clienteNuevo.name} onChange={e => setClienteNuevo(c => ({ ...c, name: e.target.value }))} /></Campo>
-                <Campo etiqueta="Teléfono"><input type="tel" value={clienteNuevo.phone} onChange={e => setClienteNuevo(c => ({ ...c, phone: e.target.value }))} placeholder="3329 61-7754" /></Campo>
-                <div className="seg-claro" role="group" aria-label="Tipo de cliente">
-                  <button type="button" aria-pressed={clienteNuevo.tipo === 'particular'} onClick={() => setClienteNuevo(c => ({ ...c, tipo: 'particular' }))}>Particular</button>
-                  <button type="button" aria-pressed={clienteNuevo.tipo === 'organismo'} onClick={() => setClienteNuevo(c => ({ ...c, tipo: 'organismo' }))}>Municipalidad u organismo</button>
-                </div>
-                <button type="button" className="btn tenue chico" onClick={() => setClienteNuevo(null)}>Buscar uno existente</button>
-              </>
-            ) : (
-              <>
-                <Campo etiqueta="Buscar cliente" error={errores.cliente}>
-                  <input value={qCliente} onChange={e => { setQCliente(e.target.value); setErrores({}); }} placeholder="Nombre o teléfono" autoComplete="off" />
-                </Campo>
-                {sugerenciasCliente.length > 0 && (
-                  <div className="sugerencias">
-                    {sugerenciasCliente.map(c => (
-                      <button type="button" key={c.id} onClick={() => { set({ clientId: c.id, clientName: c.name, clientPhone: c.phone || '' }); setQCliente(c.name); }}>
-                        <span className="inicial">{(c.name || '?')[0]}</span><span><strong>{c.name}</strong><br /><span className="nota">{c.phone}</span></span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button type="button" className="btn tenue chico" onClick={() => setClienteNuevo({ name: qCliente, phone: '', tipo: /municip/i.test(qCliente) ? 'organismo' : 'particular' })}><Icono n="mas" chico />Cliente nuevo</button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <div className="bloque formulario">
-            <h2>{esTrabajo ? 'Qué se hace' : 'Qué incluye'}</h2>
-            <Campo etiqueta={esTrabajo ? 'Qué pidió o qué tiene' : 'Descripción'} error={errores.description}>
-              <textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Ej.: Cambio de embrague. Patina en cuarta y quinta." />
-            </Campo>
-
-            {f.partsUsed.length > 0 && (
-              <table className="items">
-                <tbody>
-                  {f.partsUsed.map((it, i) => (
-                    <tr key={i}>
-                      <td>
-                        {it.id ? it.name : <input className="mini" value={it.name} onChange={e => cambiarItem(i, { name: e.target.value })} placeholder="Repuesto o servicio" aria-label="Descripción del ítem" />}
-                        <div className="acciones-fila" style={{ alignItems: 'center' }}>
-                          <Contador valor={num(it.qty) || 1} cambiar={q => cambiarItem(i, { qty: q })} min={1} etiqueta="unidades" />
-                          <button type="button" className="quitar" onClick={() => quitarItem(i)}>Quitar</button>
-                        </div>
-                      </td>
-                      <td style={{ width: 130 }}>
-                        <input className="mini num" inputMode="decimal" value={it.cost} onChange={e => cambiarItem(i, { cost: e.target.value })} aria-label="Precio por unidad" style={{ textAlign: 'right' }} />
-                        <div className="cant">{plata(num(it.cost) * (num(it.qty) || 1))}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-
-            <Campo etiqueta="Agregar repuesto" ayuda="Buscá en tu stock o escribí uno que no tengas.">
-              <input value={qProd} onChange={e => setQProd(e.target.value)} placeholder="Nombre, código o ubicación" autoComplete="off" />
-            </Campo>
-            {qProd && (
+              <Campo etiqueta="Teléfono"><input type="tel" value={nuevo.phone} onChange={e => setNuevo({ ...nuevo, phone: e.target.value })} /></Campo>
+              <Pestanas etiqueta="Tipo de cliente" valor={nuevo.tipo} cambiar={t => setNuevo({ ...nuevo, tipo: t })} opciones={[{ id: 'particular', titulo: 'Particular' }, { id: 'organismo', titulo: 'Municipalidad u organismo' }]} />
+            </>
+          ) : (
+            <>
+              <Campo etiqueta="Buscar por nombre o teléfono" error={err.cliente}><input value={qCliente} onChange={e => { setQCliente(e.target.value); setErr({}); }} autoComplete="off" /></Campo>
               <div className="sugerencias">
-                {sugerenciasProd.map(p => (
-                  <button type="button" key={p.id} onClick={() => agregarItem({ id: p.id, name: p.name, qty: 1, cost: p.salePrice || p.cost || 0 })}>
-                    <span style={{ flex: 1 }}><strong>{p.name}</strong><br /><span className="nota">Quedan {p.quantity ?? 0}{p.location ? `, en ${p.location}` : ''}. {plata(p.salePrice || p.cost)}</span></span>
-                  </button>
+                {(qCliente.trim() ? sugeridos : clients.filter(esOrganismo).slice(0, 2)).map(c => (
+                  <button type="button" className="fila" key={c.id} onClick={() => { set({ clientId: c.id, clientName: c.name }); setQCliente(''); }}>
+                    {esOrganismo(c) ? <Building2 /> : <User />}<span className="medio"><span className="t">{c.name}</span>{c.phone && <span className="d">{c.phone}</span>}</span></button>
                 ))}
-                <button type="button" onClick={() => agregarItem({ name: qProd, qty: 1, cost: '' })}><Icono n="mas" chico /><span>Agregar "{qProd}" sin stock</span></button>
+                <button type="button" className="fila" onClick={() => setNuevo({ name: qCliente.trim(), phone: '', tipo: /municip/i.test(qCliente) ? 'organismo' : 'particular' })}><Plus /><span className="medio">Cliente nuevo{qCliente.trim() && <>: <b>{qCliente.trim()}</b></>}</span></button>
               </div>
-            )}
+            </>
+          )}
+          {organismo && (
+            <div className="par">
+              <Campo etiqueta="N.º de interno"><input value={interno} onChange={e => set({ interno: e.target.value })} /></Campo>
+              <Campo etiqueta="Dependencia"><input value={dependencia} onChange={e => set({ dependencia: e.target.value })} /></Campo>
+            </div>
+          )}
+        </section>
 
-            <Campo etiqueta="Mano de obra"><input inputMode="decimal" value={f.laborCost} onChange={e => set({ laborCost: e.target.value })} placeholder="$" /></Campo>
-            <div className="totales"><div className="total"><span>Total</span><span className="num">{plata(total)}</span></div></div>
-          </div>
+        <section className="panel formulario">
+          <Campo etiqueta={esOrden ? '¿Qué hay que hacer?' : '¿Qué incluye?'} error={err.description}><textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Patina el embrague en cuarta y quinta" /></Campo>
+          {!f.description && <div className="opciones">{FRECUENTES.map(x => <button type="button" key={x} onClick={() => set({ description: x })}>{x}</button>)}</div>}
+          <ElegirArmado alElegir={a => { setConPrecio(true); set({ items: juntar(f.items, a.items), laborCost: num(f.laborCost) + a.laborCost, description: f.description.includes(a.description) ? f.description : [f.description.trim(), a.description].filter(Boolean).join('\n') }); }} />
+          {!conPrecio && <button type="button" className="btn gris" onClick={() => setConPrecio(true)}><Plus />Repuestos y precio</button>}
+          {conPrecio && (
+            <>
+              <h2 style={{ fontSize: 17 }}>Repuestos</h2>
+              <EditorItems items={f.items} cambiar={items => set({ items })} />
+              {err.items && <span className="msj-error">{err.items}</span>}
+              <Campo etiqueta="Mano de obra"><Plata valor={f.laborCost} cambiar={laborCost => set({ laborCost })} /></Campo>
+            </>
+          )}
+          <Campo etiqueta="Notas internas" ayuda="No salen impresas."><textarea style={{ minHeight: 60 }} rows={2} value={f.notes} onChange={e => set({ notes: e.target.value })} /></Campo>
+        </section>
 
-          <div className="bloque formulario">
-            {esTrabajo ? (
-              <Campo etiqueta="Estado">
-                <select value={f.status} onChange={e => set({ status: e.target.value })}>
-                  {ESTADOS.map(e => <option key={e.id} value={e.id}>{e.paso}</option>)}
-                </select>
-              </Campo>
-            ) : empresas.length > 1 && (
-              <Campo etiqueta="Empresa que presupuesta">
-                <select value={f.empresaId} onChange={e => set({ empresaId: e.target.value })}>
-                  {empresas.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-                </select>
-              </Campo>
-            )}
-            <Campo etiqueta="Notas internas" ayuda="No las ve el cliente."><textarea value={f.notes} onChange={e => set({ notes: e.target.value })} /></Campo>
-          </div>
+        {!esOrden && (
+          <section className="panel formulario">
+            {orden && <label className="interruptor"><input type="checkbox" checked={tambien} onChange={e => setTambien(e.target.checked)} /><span>Pasar los cambios a la orden de trabajo<br /><span className="suave chica">{tambien ? 'La orden queda con estos mismos repuestos y precios.' : 'La orden queda como está.'}</span></span></label>}
+            {empresas.length > 1 && <Campo etiqueta="Empresa que presupuesta"><select value={f.empresaId} onChange={e => set({ empresaId: e.target.value })}>{empresas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>}
+            <label className="interruptor"><input type="checkbox" checked={f.showDetail} onChange={e => set({ showDetail: e.target.checked })} />Mostrar el precio de cada repuesto al imprimir</label>
+          </section>
+        )}
 
-          <div className="pie-form">
-            <button type="button" className="btn tenue" onClick={() => volver(esTrabajo ? 'taller' : 'presupuestos')}>Cancelar</button>
-            <button type="submit" className="btn principal" disabled={guardando}>{guardando ? 'Guardando…' : esTrabajo ? (original ? 'Guardar cambios' : 'Abrir orden') : (original ? 'Guardar cambios' : 'Guardar presupuesto')}</button>
-          </div>
+        <div className="guardar">
+          <div>{conPrecio ? <><span className="suave chica">Total</span><b>{plata(total)}</b></> : <span className="suave chica">El precio lo cargás cuando lo sepas</span>}</div>
+          <button className="btn primario" disabled={ocupado}>{ocupado ? 'Guardando…' : original ? 'Guardar' : esOrden ? 'Abrir orden' : 'Guardar'}</button>
         </div>
-      </form>
-    </section>
+      </div>
+      {!esOrden && compu && <Papel b={{ ...original, ...f, budgetNumber: original?.budgetNumber, date: original?.date, clientName: cliente?.name || nuevo?.name || f.clientName, vehicle: original?.vehicle || (deOrden && !vehiculo) ? f.vehicle : (vehiculo && descripcionVehiculo(vehiculo)) || descripcionVehiculo(auto), interno: organismo ? interno : '', dependencia: organismo ? dependencia : '', partsUsed: itemsLimpios(f.items), extras: [], laborCost: num(f.laborCost) }} empresa={empresas.find(x => x.id === f.empresaId) || empresas[0]} />}
+      </div>
+    </form>
   );
+}
+
+// La hoja que recibe el cliente, actualizada mientras se escribe.
+function Papel({ b, empresa }) {
+  const html = useDeferredValue(verPresupuesto(b, empresa));
+  return <aside className="papel" aria-label="Así se imprime"><iframe title="Vista previa del presupuesto" sandbox="" srcDoc={html} tabIndex={-1} /></aside>;
 }

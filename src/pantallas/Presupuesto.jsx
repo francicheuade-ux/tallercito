@@ -1,144 +1,73 @@
 import { useState } from 'react';
-import { useDatos } from '../datos';
-import { Icono, Patente, Hoja, Campo, ir, useAviso } from '../componentes/base';
-import { ETAPAS_PRESU, plata, fechaLarga, hoyISO, telefonoWhatsApp, formatearPatente, esOrganismo, totalDe, etapaDe } from '../util';
-import { imprimirPresupuesto } from '../imprimir';
-import { TablaItems, NoEncontrado } from './Trabajo';
+import { Copy, MessageCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import { useDato } from '../nucleo/almacen';
+import { duplicarPresupuesto, borrar, pasarATaller } from '../nucleo/acciones';
+import { ETAPAS, etapaDe, totalDe, plata, fechaLarga, esOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, fechaCorta } from '../nucleo/reglas';
+import { imprimirPresupuesto } from '../nucleo/imprimir';
+import { Cabecera, Patente, Boton, Confirmar, Vacio } from '../ui/piezas';
+import HojaOC from '../ui/HojaOC';
+import Adjuntos from '../ui/Adjuntos';
+import { avisar } from '../ui/avisos';
+import { ir, reemplazar } from '../ui/ruta';
+import { Renglones } from './Orden';
 
 export default function Presupuesto({ id }) {
-  const d = useDatos();
-  const avisar = useAviso();
-  const b = d.budgets.find(x => x.id === id);
-  const [hoja, setHoja] = useState(null);
-  const [pasando, setPasando] = useState(false);
-  if (!b) return <NoEncontrado />;
-
-  const etapa = etapaDe(b);
-  const idx = ETAPAS_PRESU.findIndex(e => e.id === etapa);
-  const total = totalDe(b) || Number(b.totalCost) || 0;
-  const cliente = d.clients.find(c => c.id === b.clientId);
-  const organismo = esOrganismo(cliente) || /municip/i.test(b.clientName || '');
-  const empresa = (d.taller.empresas || []).find(e => e.id === b.empresaId) || d.taller.empresas?.[0] || { nombre: d.taller.nombre, direccion: d.taller.direccion, telefono: d.taller.telefono, email: d.taller.email };
-  const wa = telefonoWhatsApp(cliente?.phone || b.clientPhone);
-  const difOC = b.oc?.monto ? Number(b.oc.monto) - total : 0;
-
-  const pasar = async () => {
-    setPasando(true);
-    try {
-      const repairId = await d.pasarATrabajo(b);
-      avisar('Listo, el trabajo quedó en el taller');
-      ir('trabajo', repairId);
-    } catch (e) { console.error(e); avisar('No se pudo pasar a trabajo. Probá de nuevo.', 'error'); setPasando(false); }
-  };
-
-  const mandarWhatsApp = () => {
-    const msg = `Hola ${b.clientName || ''}, te mandamos el presupuesto N.º ${b.budgetNumber} de ${empresa.nombre || 'el taller'} para tu ${b.vehicle || 'vehículo'} (${formatearPatente(b.plate)}).\n\n${b.description || ''}\n\nTotal: ${plata(total)}`;
-    window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
-  };
+  const b = useDato('budgets').find(x => x.id === id);
+  const cliente = useDato('clients').find(c => c.id === b?.clientId);
+  const repairs = useDato('repairs');
+  const taller = useDato('config').tallerConfig || {};
+  const [hoja, setHoja] = useState('');
+  if (!b) return <Vacio titulo="Este presupuesto ya no existe"><button className="btn" onClick={() => reemplazar('presupuestos')}>Ver presupuestos</button></Vacio>;
+  const etapa = etapaDe(b), total = totalDe(b), i = ETAPAS.findIndex(e => e.id === etapa);
+  const organismo = esOrganismo(cliente || { name: b.clientName }) || !!b.oc;
+  const etapas = organismo ? ETAPAS : ETAPAS.filter(e => e.id !== 'oc');
+  const orden = repairs.find(r => r.id === b.repairId);
+  const empresa = (taller.empresas || []).find(e => e.id === b.empresaId) || taller.empresas?.[0] || { nombre: taller.nombre };
+  const tel = cliente?.phone || b.clientPhone;
+  const dif = b.oc?.monto ? b.oc.monto - total : 0;
+  const cerrar = () => setHoja('');
+  const texto = `Hola, te paso el presupuesto de ${empresa.nombre}:\n${b.vehicle}${b.plate ? ` (${formatearPatente(b.plate)})` : ''}\n${b.description || ''}\nTotal: ${plata(total)}`;
+  const alTaller = <Boton className="btn primario" alTocar={() => pasarATaller(b)} exito="Orden abierta" luego={o => ir('orden', o)}>Pasar al taller</Boton>;
 
   return (
-    <section aria-label="Presupuesto">
-      <button className="volver" onClick={() => ir('presupuestos')}><Icono n="atras" chico />Presupuestos</button>
-      <div className="ficha">
-        <div className="cabeza-orden ancho">
-          <div className="fila">
-            <Patente p={b.plate} grande />
-            <div>
-              <h1>{b.vehicle || 'Vehículo'}{b.interno ? `, interno ${b.interno}` : ''}</h1>
-              <div className="sub">{[b.clientName, b.dependencia, b.km && `${Number(b.km).toLocaleString('es-AR')} km`].filter(Boolean).join('. ')}</div>
-            </div>
-          </div>
-          <div className="etapas" style={{ gridTemplateColumns: 'repeat(5,1fr)' }} role="list" aria-label="Circuito del presupuesto">
-            {ETAPAS_PRESU.map((e, i) => (
-              <div key={e.id} role="listitem" className={`etapa ${i < idx ? 'hecha' : i === idx ? 'actual' : ''}`} aria-current={i === idx ? 'step' : undefined}>
-                <span className="paso">{i + 1}</span>{e.titulo}
-              </div>
-            ))}
-          </div>
-          <div className="orden-n"><span>Presupuesto {b.budgetNumber || 's/n'}</span><span>{fechaLarga(b.createdAt || (b.date && `${b.date}T12:00:00`))}</span></div>
+    <>
+      <Cabecera titulo={b.budgetNumber ? `Presupuesto ${Number(b.budgetNumber)}` : 'Presupuesto'} detalle={fechaLarga(b.createdAt || b.date)} atras={['presupuestos']}>
+        <Boton className="icono-btn" alTocar={() => duplicarPresupuesto(b)} exito="Copia creada" luego={n => ir('presupuesto', n, 'editar')} aria-label="Duplicar presupuesto" title="Duplicar"><Copy /></Boton>
+        <button className="icono-btn" onClick={() => ir('presupuesto', id, 'editar')} aria-label="Editar presupuesto" title="Editar"><Pencil /></button>
+      </Cabecera>
+      <div className="dos">
+        <div className="pila">
+          <section className="panel auto-panel">
+            <div className="fila-auto"><Patente p={b.plate} grande /><div><h2>{b.vehicle}</h2><p className="suave">{[b.clientName, b.interno && `interno ${b.interno}`, b.dependencia].filter(Boolean).join(', ')}</p></div></div>
+            <div className="pasos">{etapas.map(e => { const j = ETAPAS.indexOf(e); return <div key={e.id} className={j === i ? 'actual' : j < i ? 'hecho' : ''} aria-current={j === i ? 'step' : undefined}>{e.titulo}</div>; })}</div>
+          </section>
+          <section className="panel"><h2>Qué incluye</h2>{b.description && <p style={{ marginBottom: 10, whiteSpace: 'pre-wrap' }}>{b.description}</p>}<Renglones x={b} total={total} />{b.notes && <p className="nota-caja" style={{ marginTop: 12 }}>{b.notes}</p>}</section>
         </div>
-
-        <div className="bloque">
-          <h2>Qué incluye <button onClick={() => ir('presupuesto', b.id, 'editar')}>Editar</button></h2>
-          {b.description && <p style={{ marginBottom: 10 }}>{b.description}</p>}
-          <TablaItems items={b.partsUsed} laborCost={b.laborCost} />
-          <div className="totales"><div className="total"><span>Total presupuestado</span><span className="num">{plata(total)}</span></div></div>
-          {b.notes && <p className="nota" style={{ marginTop: 10 }}>{b.notes}</p>}
-        </div>
-
-        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <div className="bloque">
-            <h2>Orden de compra {b.oc?.numero && etapa === 'oc' && <button onClick={() => setHoja('oc')}>Corregir</button>}</h2>
-            {b.oc?.numero ? (
-              <>
-                <div className="dato"><span>Número</span><strong className="num">{b.oc.numero}</strong></div>
-                {b.oc.fecha && <div className="dato"><span>Fecha</span><span>{fechaLarga(`${b.oc.fecha}T12:00:00`)}</span></div>}
-                <div className="dato"><span>Monto</span><strong className="num">{plata(b.oc.monto)}</strong></div>
-                {difOC === 0
-                  ? <p className="oc-alerta ok">Coincide con el presupuesto.</p>
-                  : <p className="oc-alerta mal">La orden de compra es {plata(Math.abs(difOC))} {difOC > 0 ? 'más' : 'menos'} que el presupuesto. Se factura y se cobra lo que dice la orden.</p>}
-              </>
-            ) : (
-              <>
-                <p className="nota" style={{ marginBottom: 12 }}>{organismo ? 'Cuando la municipalidad te mande la orden de compra, cargala acá.' : 'Si el cliente te confirma, podés pasarlo directo a trabajo.'}</p>
-                <button className="btn principal" style={{ width: '100%' }} onClick={() => setHoja('oc')}><Icono n="hoja" chico />Cargar orden de compra</button>
-              </>
-            )}
-          </div>
-
-          {b.repairId && (
-            <div className="bloque">
-              <h2>Trabajo</h2>
-              <p className="nota" style={{ marginBottom: 10 }}>Este presupuesto ya es la orden {(b.orderNumber || '').replace('ORD-', '')}.{b.factura?.numero ? ` ${b.factura.tipo} ${b.factura.numero}.` : ''}</p>
-              <button className="btn secundario" style={{ width: '100%' }} onClick={() => ir('trabajo', b.repairId)}>Ver el trabajo</button>
+        <div className="pila">
+          <section className="panel">
+            <h2>Enviar</h2>
+            <div className="botones">
+              <button className="btn" onClick={() => imprimirPresupuesto(b, empresa) || avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error')}><Printer />Imprimir o PDF</button>
+              {telefonoWhatsApp(tel) && <a className="btn" href={mensajeWhatsApp(tel, texto)} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>}
             </div>
+          </section>
+          {b.oc && (
+            <section className="panel">
+              <div className="titulo-panel"><h2>Orden de compra {b.oc.numero}</h2><button className="enlace" onClick={() => setHoja('oc')}>Cambiar</button></div>
+              <p>{plata(b.oc.monto)}<span className="suave">, del {fechaCorta(b.oc.fecha)}</span></p>
+              {dif !== 0 && <div className="alerta" style={{ marginTop: 10 }}>Es {plata(Math.abs(dif))} {dif > 0 ? 'más' : 'menos'} que el presupuesto. Se factura el importe de la orden de compra.</div>}
+            </section>
           )}
-
-          <div className="botonera">
-            {!b.repairId && (etapa === 'oc' || !organismo) && <button className="btn principal" disabled={pasando} onClick={pasar}>{pasando ? 'Pasando…' : 'Pasar a trabajo'}</button>}
-            <button className="btn secundario" onClick={() => { if (!imprimirPresupuesto({ ...b, totalCost: total }, empresa)) avisar('Habilitá las ventanas emergentes para imprimir.', 'error'); }}>Imprimir o guardar PDF</button>
-            {wa && <button className="btn secundario" onClick={mandarWhatsApp}><Icono n="chat" chico />Mandar por WhatsApp</button>}
-            {!b.repairId && <button className="btn tenue" onClick={() => setHoja('borrar')}>Borrar</button>}
-          </div>
+          {organismo && <Adjuntos key={id} id={id} titulo="Orden de compra adjunta" pdf />}
+          <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar presupuesto</button>
         </div>
       </div>
-
-      <Hoja abierta={hoja === 'oc'} alCerrar={() => setHoja(null)} titulo="Orden de compra">
-        <FormOC b={b} total={total} alGuardar={async oc => {
-          await d.actualizarPresupuesto(b.id, { oc, estado: 'oc' });
-          setHoja(null); avisar('Orden de compra cargada');
-        }} />
-      </Hoja>
-      <Hoja abierta={hoja === 'borrar'} alCerrar={() => setHoja(null)} titulo={`¿Borrar el presupuesto ${b.budgetNumber || ''}?`}>
-        <p className="nota" style={{ marginBottom: 16 }}>No se puede deshacer.</p>
-        <div className="pie-form">
-          <button className="btn tenue" onClick={() => setHoja(null)}>Cancelar</button>
-          <button className="btn peligro" onClick={async () => { await d.borrar('budgets', b.id); avisar('Presupuesto borrado'); ir('presupuestos'); }}>Borrar presupuesto</button>
-        </div>
-      </Hoja>
-    </section>
-  );
-}
-
-function FormOC({ b, total, alGuardar }) {
-  const [numero, setNumero] = useState(b.oc?.numero || '');
-  const [fecha, setFecha] = useState(b.oc?.fecha || hoyISO());
-  const [monto, setMonto] = useState(String(b.oc?.monto || total || ''));
-  const [error, setError] = useState('');
-  const enviar = e => {
-    e.preventDefault();
-    if (!numero.trim()) { setError('Poné el número de la orden de compra, por ejemplo 2841/2026.'); return; }
-    alGuardar({ numero: numero.trim(), fecha, monto: Number(String(monto).replace(/\./g, '').replace(',', '.')) || 0 });
-  };
-  return (
-    <form className="formulario" onSubmit={enviar} noValidate>
-      <Campo etiqueta="Número de orden de compra" error={error}><input value={numero} onChange={e => { setNumero(e.target.value); setError(''); }} placeholder="2841/2026" /></Campo>
-      <div className="fila-campos">
-        <Campo etiqueta="Fecha"><input type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
-        <Campo etiqueta="Monto"><input inputMode="decimal" value={monto} onChange={e => setMonto(e.target.value)} /></Campo>
+      <div className="siguiente">
+        {orden ? <button className="btn primario" onClick={() => ir('orden', orden.id)}>Ver la orden de trabajo</button>
+          : organismo && !b.oc ? <><button className="btn primario" onClick={() => setHoja('oc')}>Cargar orden de compra</button></> : alTaller}
       </div>
-      <p className="nota">Leer la orden de compra con una foto llega con el escáner, en el próximo paso.</p>
-      <button className="btn principal" type="submit">Guardar orden de compra</button>
-    </form>
+      <HojaOC b={b} abierta={hoja === 'oc'} cerrar={cerrar} />
+      <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrar('budgets', id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
+    </>
   );
 }

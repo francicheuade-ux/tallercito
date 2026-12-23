@@ -1,0 +1,73 @@
+// Datos inventados, solo en desarrollo (?demo): sirve para probar sin tocar los datos reales.
+import { TABLAS, leer, poner } from './almacen';
+
+let n = 0;
+export const nuevoId = () => `demo${++n}`;
+const dias = d => new Date(Date.now() - d * 864e5);
+const iso = d => dias(d).toISOString();
+
+const base = {
+  config: { tallerConfig: { nombre: 'Taller Demo', mecanicos: [{ nombre: 'Demo', comision: 30 }, { nombre: 'Pablo', comision: 40 }], empresas: [{ id: '1', nombre: 'Taller Demo', cuit: '20-00000000-0', direccion: 'Calle 1', telefono: '000', email: 'demo@demo' }] },
+    tallerUsers: [{ id: '1', name: 'Demo', username: 'demo', password: 'demo', role: 'admin' }], orderCounter: 8, budgetCounter: 3 },
+  clients: [
+    { id: 'c1', name: 'Municipalidad de Prueba', phone: '3329000001', tipo: 'organismo' },
+    { id: 'c2', name: 'Laura Pérez', phone: '3329000002', tipo: 'particular' },
+    { id: 'c3', name: 'Diego Sosa', phone: '', tipo: 'particular' }],
+  vehicles: [
+    { id: 'v1', make: 'Ford', model: 'Ranger', year: '2020', plate: 'AE 512 KD', clientId: 'c1', clientName: 'Municipalidad de Prueba', interno: '34', dependencia: 'Obras Públicas', km: '82000' },
+    { id: 'v2', make: 'Fiat', model: 'Cronos', year: '2022', plate: 'AF 100 BC', clientId: 'c2', clientName: 'Laura Pérez', km: '41000' },
+    { id: 'v3', make: 'Renault', model: 'Kangoo', year: '2012', plate: 'LKJ 345', clientId: 'c3', clientName: 'Diego Sosa', km: '190000', proximo: { fecha: iso(-5).slice(0, 10), que: 'Cambio de aceite' } }],
+  inventory: [
+    { id: 'p1', name: 'Filtro de aceite', barcode: '7790520985125', quantity: 4, minStock: 2, cost: 6000, salePrice: 9500, location: 'E3', supplier: 'Repuestos Norte', categoryId: 'k1' },
+    { id: 'p2', name: 'Pastillas de freno Ranger', barcode: '40123455', quantity: 1, minStock: 1, cost: 38000, salePrice: 55000, location: 'Estante 3', supplier: 'Frenos SA', categoryId: 'k2' },
+    { id: 'p3', name: 'Lámpara H7', barcode: '', quantity: 9, minStock: 3, cost: 2500, salePrice: 4500, location: 'Mueble amarillo E3', categoryId: 'k1' }],
+  categories: [{ id: 'k1', name: 'Filtros y luces' }, { id: 'k2', name: 'Frenos' }],
+  repairs: [
+    { id: 'r1', orderNumber: 'ORD-0005', plate: 'AE 512 KD', vehicle: 'Ford Ranger 2020', interno: '34', clientId: 'c1', clientName: 'Municipalidad de Prueba', vehicleId: 'v1', description: 'Cambio de pastillas y rectificado de discos', status: 'listo', partsUsed: [{ id: 'p2', name: 'Pastillas de freno Ranger', qty: 1, cost: 55000 }], laborCost: 70000, totalCost: 125000, montoOC: 125000, oc: { numero: '1482', fecha: '2026-12-01', monto: 125000 }, payments: [], paymentStatus: 'debe', date: iso(9) },
+    { id: 'r2', orderNumber: 'ORD-0006', plate: 'AF 100 BC', vehicle: 'Fiat Cronos 2022', clientId: 'c2', clientName: 'Laura Pérez', vehicleId: 'v2', description: 'Service completo', status: 'en_proceso', partsUsed: [{ id: 'p1', name: 'Filtro de aceite', qty: 1, cost: 9500 }], laborCost: 40000, totalCost: 49500, payments: [{ amount: 20000, retenciones: 0, medio: 'Efectivo', date: iso(1) }], paymentStatus: 'señado', date: iso(2) },
+    { id: 'r3', orderNumber: 'ORD-0007', plate: 'LKJ 345', vehicle: 'Renault Kangoo 2012', clientId: 'c3', clientName: 'Diego Sosa', vehicleId: 'v3', description: 'Hace ruido adelante al doblar', status: 'pendiente', partsUsed: [], laborCost: 0, totalCost: 0, payments: [], paymentStatus: 'debe', date: iso(0) },
+    { id: 'r4', orderNumber: 'ORD-0002', plate: 'LKJ 345', vehicle: 'Renault Kangoo 2012', clientId: 'c3', clientName: 'Diego Sosa', description: 'Cambio de batería', status: 'entregado', partsUsed: [], laborCost: 90000, totalCost: 90000, payments: [], paymentStatus: 'debe', date: iso(48) }],
+  budgets: [
+    { id: 'b1', budgetNumber: '0002', plate: 'AE 512 KD', vehicle: 'Ford Ranger 2020', clientId: 'c1', clientName: 'Municipalidad de Prueba', vehicleId: 'v1', interno: '34', description: 'Reparación de alternador', estado: 'enviado', partsUsed: [], laborCost: 180000, totalCost: 180000, empresaId: '1', date: '2026-12-18', createdAt: iso(4) },
+    { id: 'b2', budgetNumber: '0003', plate: 'AF 100 BC', vehicle: 'Fiat Cronos 2022', clientId: 'c2', clientName: 'Laura Pérez', description: 'Presupuesto viejo con extras', partsUsed: [], extras: [{ desc: 'Cable', qty: 1, price: '15000' }], laborCost: 0, totalCost: 0, date: '2026-12-10' }],
+  expenses: [{ id: 'g1', fecha: iso(1).slice(0, 10), rubro: 'Servicios', detalle: 'Luz', monto: 32000, iva: 5554, comprobante: 'Factura A', medio: 'Transferencia' }],
+  suppliers: [{ id: 's1', name: 'Repuestos Norte', phone: '3329000009', cuit: '' }],
+  purchases: [], stock_history: [], photos: [],
+  appointments: [
+    { id: 't1', fecha: iso(0).slice(0, 10), hora: '09:30', plate: 'AF 100 BC', vehicle: 'Fiat Cronos 2022', clientId: 'c2', clientName: 'Laura Pérez', phone: '3329000002', motivo: 'Ruido en la rueda', mecanico: 'Demo', estado: 'agendado' },
+    { id: 't2', fecha: iso(-1).slice(0, 10), hora: '11:00', plate: '', vehicle: 'Toyota Etios', clientName: 'Marta Ruiz', phone: '', motivo: 'Service', estado: 'agendado' }],
+  jobs: [{ id: 'j1', name: 'Service básico', description: 'Cambio de aceite y filtro', partsUsed: [{ id: 'p1', name: 'Filtro de aceite', qty: 1, cost: 9000 }], laborCost: 35000 }],
+};
+
+export function conectar() {
+  poner({ ...base, cargadas: Object.fromEntries([...TABLAS, 'config'].map(t => [t, true])), sesion: { id: '1', name: 'Demo', role: 'admin' } });
+}
+
+const resolver = (viejo, datos) => {
+  const r = { ...viejo };
+  Object.entries(datos).forEach(([k, v]) => {
+    if (v === undefined) return;
+    r[k] = v?.__op === 'ahora' ? new Date().toISOString() : v?.__op === 'sumar' ? (Number(r[k]) || 0) + v.n : v?.__op === 'agregar' ? [...(r[k] || []), v.v] : v;
+  });
+  return r;
+};
+
+export async function aplicar(ops, contador) {
+  const e = leer();
+  const cambios = {};
+  let num;
+  if (contador) { num = (e.config[contador] || 0) + 1; ops = ops(num); cambios.config = { ...e.config, [contador]: num }; }
+  ops.forEach(o => {
+    const ruta = o.set || o.update || o.borrar;
+    if (ruta === 'config') { cambios.config = resolver(cambios.config || e.config, o.datos); return; }
+    const [t, id] = ruta.split('/');
+    const lista = cambios[t] || e[t] || [];
+    const viejo = lista.find(x => x.id === id);
+    if (o.update && !viejo) throw new Error(`No existe ${ruta}`);
+    cambios[t] = o.borrar ? lista.filter(x => x.id !== id)
+      : viejo ? lista.map(x => (x.id === id ? resolver(o.set ? { id } : x, o.datos) : x)) : [...lista, resolver({ id }, o.datos)];
+  });
+  poner(cambios);
+  return num;
+}
+export const leerFotos = async id => (leer().photos || []).filter(f => f.repairId === id);

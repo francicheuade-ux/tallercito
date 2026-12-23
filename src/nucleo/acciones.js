@@ -1,0 +1,234 @@
+// Todo lo que cambia datos pasa por acá. Cada acción arma su lista de cambios y se aplica junta.
+import { leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
+import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num } from './reglas';
+
+const quien = () => leer().sesion?.name || '';
+const buscarEn = (tabla, id) => leer()[tabla].find(x => x.id === id);
+
+// ── Stock ──
+function moverStock(id, delta, motivo, extra = {}) {
+  const p = buscarEn('inventory', id);
+  if (!p || !delta) return [];
+  return [
+    { update: `inventory/${id}`, datos: { quantity: sumar(delta), ...extra } },
+    { set: `stock_history/${nuevoId('stock_history')}`, datos: { productId: id, productName: p.name || '', delta, reason: motivo, date: AHORA, user: quien() } },
+  ];
+}
+
+const cantidades = items => {
+  const m = {};
+  (items || []).forEach(it => { if (it.id) m[it.id] = (m[it.id] || 0) + (Number(it.qty) || 0); });
+  return m;
+};
+// Descuenta del stock la diferencia entre lo que la orden usaba y lo que usa ahora.
+function diferenciaStock(antes, despues, motivo) {
+  const a = cantidades(antes), b = cantidades(despues);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(id => moverStock(id, (a[id] || 0) - (b[id] || 0), motivo));
+}
+
+const totales = x => ({ partsCost: totalItems(x.partsUsed), totalCost: totalDe(x) });
+const estadoPago = r => {
+  const total = totalACobrar(r), pagado = pagadoDe(r);
+  return pagado > 0 && pagado >= total ? 'pagado' : pagado > 0 ? 'señado' : 'debe';
+};
+const etapaSegunOrden = r => (r.paymentStatus === 'pagado' ? 'cobrado' : r.factura ? 'facturado' : 'trabajo');
+
+// ── Órdenes de trabajo ──
+export async function crearOrden(t, opsExtra = () => []) {
+  const id = nuevoId('repairs');
+  await aplicar(n => {
+    const orderNumber = `ORD-${String(n).padStart(4, '0')}`;
+    const orden = {
+      plate: '', vehicle: '', km: '', clientId: '', clientName: '', clientPhone: '', vehicleId: '', interno: '', dependencia: '',
+      description: '', notes: '', status: 'pendiente', payments: [], partsUsed: [], laborCost: 0, ...t,
+    };
+    return [
+      { set: `repairs/${id}`, datos: { ...orden, ...totales(orden), paymentStatus: 'debe', orderNumber, date: AHORA, createdBy: quien() } },
+      ...diferenciaStock([], orden.partsUsed, `Orden ${n}`),
+      ...opsExtra(id, orderNumber),
+    ];
+  }, 'orderCounter');
+  return id;
+}
+
+export async function actualizarOrden(id, cambios) {
+  const r = buscarEn('repairs', id);
+  const nueva = { ...r, ...cambios };
+  const datos = { ...cambios, updatedBy: quien() };
+  if ('partsUsed' in cambios || 'laborCost' in cambios) Object.assign(datos, totales(nueva));
+  const conTotal = { ...nueva, ...datos };
+  // Una orden vieja marcada "pagada" sin monto cargado se respeta.
+  if (pagadoDe(r) > 0) datos.paymentStatus = estadoPago(conTotal);
+  if (cambios.status === 'entregado' && r.status !== 'entregado') datos.entregadoEn = AHORA;
+  // Al terminar o entregar, el reloj no puede seguir corriendo.
+  if (['listo', 'entregado'].includes(cambios.status) && (nueva.tiempos || []).some(t => !t.hasta)) datos.tiempos = nueva.tiempos.map(t => (t.hasta ? t : { ...t, hasta: new Date().toISOString() }));
+  const ops = [{ update: `repairs/${id}`, datos }];
+  if (cambios.partsUsed) ops.push(...diferenciaStock(r.partsUsed, cambios.partsUsed, `Orden ${r.orderNumber || ''}`));
+  await aplicar(ops);
+}
+
+export async function entregar(id, recordar) {
+  const r = buscarEn('repairs', id), ahora = new Date().toISOString();
+  await aplicar([
+    { update: `repairs/${id}`, datos: { status: 'entregado', entregadoEn: AHORA, updatedBy: quien(), ...((r.tiempos || []).some(t => !t.hasta) ? { tiempos: r.tiempos.map(t => (t.hasta ? t : { ...t, hasta: ahora })) } : {}) } },
+    ...(recordar ? [{ update: `vehicles/${recordar.vehicleId}`, datos: { proximo: recordar.proximo } }] : []),
+  ]);
+}
+
+export async function borrarOrden(id) {
+  const r = buscarEn('repairs', id);
+  const b = r.budgetId && buscarEn('budgets', r.budgetId);
+  await aplicar([
+    { borrar: `repairs/${id}` },
+    ...diferenciaStock(r.partsUsed, [], `Orden ${r.orderNumber || ''} borrada`),
+    ...(b ? [{ update: `budgets/${b.id}`, datos: { estado: b.oc ? 'oc' : 'enviado', repairId: '', orderNumber: '' } }] : []),
+  ]);
+}
+
+const conPresupuesto = (r, datos) => (r.budgetId && buscarEn('budgets', r.budgetId) ? [{ update: `budgets/${r.budgetId}`, datos }] : []);
+
+export async function cobrar(id, { monto, retenciones, medio, fecha }) {
+  const r = buscarEn('repairs', id);
+  const pago = { amount: num(monto), retenciones: num(retenciones), medio, date: fecha === hoyISO() ? new Date().toISOString() : new Date(`${fecha}T12:00:00`).toISOString(), user: quien() };
+  const nueva = { ...r, payments: [...(r.payments || []), pago] };
+  const paymentStatus = estadoPago(nueva);
+  await aplicar([
+    { update: `repairs/${id}`, datos: { payments: agregar(pago), paymentStatus } },
+    ...conPresupuesto(r, { estado: etapaSegunOrden({ ...nueva, paymentStatus }) }),
+  ]);
+}
+
+export async function quitarCobro(id, i) {
+  const r = buscarEn('repairs', id);
+  const payments = r.payments.filter((_, j) => j !== i);
+  const paymentStatus = estadoPago({ ...r, payments });
+  await aplicar([
+    { update: `repairs/${id}`, datos: { payments, paymentStatus } },
+    ...conPresupuesto(r, { estado: etapaSegunOrden({ ...r, paymentStatus }) }),
+  ]);
+}
+
+export async function facturar(id, factura) {
+  const r = buscarEn('repairs', id);
+  const f = factura || null;
+  await aplicar([
+    { update: `repairs/${id}`, datos: { factura: f || null } },
+    ...conPresupuesto(r, { estado: etapaSegunOrden({ ...r, factura: f }), factura: f || null }),
+  ]);
+}
+
+// ── Presupuestos ──
+export async function crearPresupuesto(p) {
+  const id = nuevoId('budgets');
+  await aplicar(n => {
+    const b = { partsUsed: [], laborCost: 0, empresaId: '1', showDetail: true, ...p };
+    return [{ set: `budgets/${id}`, datos: { ...b, ...totales(b), estado: 'enviado', budgetNumber: String(n).padStart(4, '0'), date: hoyISO(), createdAt: AHORA, createdBy: quien() } }];
+  }, 'budgetCounter');
+  return id;
+}
+
+export async function actualizarPresupuesto(id, cambios) {
+  const b = { ...buscarEn('budgets', id), ...cambios };
+  await aplicar([{ update: `budgets/${id}`, datos: { ...cambios, ...totales(b), updatedBy: quien() } }]);
+}
+
+// La orden de compra vive en el presupuesto y, si ya se abrió, también en la orden de trabajo.
+export async function guardarOC(id, oc) {
+  const b = buscarEn('budgets', id);
+  const r = b.repairId && buscarEn('repairs', b.repairId);
+  const cambios = { oc, montoOC: oc.monto };
+  if (r && pagadoDe(r) > 0) cambios.paymentStatus = estadoPago({ ...r, ...cambios });
+  await aplicar([
+    { update: `budgets/${id}`, datos: { oc, estado: r ? etapaSegunOrden({ ...r, ...cambios }) : 'oc', updatedBy: quien() } },
+    ...(r ? [{ update: `repairs/${r.id}`, datos: cambios }] : []),
+  ]);
+}
+export const quitarOC = id => aplicar([{ update: `budgets/${id}`, datos: { oc: null, estado: 'enviado' } }]);
+
+export function duplicarPresupuesto(b) {
+  const copia = {};
+  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
+  return crearPresupuesto(copia);
+}
+
+export async function pasarATaller(b) {
+  const extras = (b.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }));
+  return crearOrden({
+    plate: b.plate || '', vehicle: b.vehicle || '', km: b.km || '', clientId: b.clientId || '', clientName: b.clientName || '', clientPhone: b.clientPhone || '',
+    vehicleId: b.vehicleId || '', interno: b.interno || '', dependencia: b.dependencia || '', description: b.description || '', notes: b.notes || '',
+    partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0,
+    budgetId: b.id, budgetNumber: b.budgetNumber || '', oc: b.oc || null, ...(b.oc?.monto ? { montoOC: b.oc.monto } : {}),
+  }, (repairId, orderNumber) => [{ update: `budgets/${b.id}`, datos: { estado: 'trabajo', repairId, orderNumber } }]);
+}
+
+// ── Clientes y vehículos ──
+const guardarEn = tabla => async ({ id, ...datos }) => {
+  const nuevo = id || nuevoId(tabla);
+  await aplicar([id ? { update: `${tabla}/${id}`, datos } : { set: `${tabla}/${nuevo}`, datos: { ...datos, createdAt: AHORA, createdBy: quien() } }]);
+  return nuevo;
+};
+// Las órdenes guardan una copia del nombre: si cambia en la ficha, cambia en todos lados.
+export async function guardarCliente({ id, ...datos }) {
+  if (!id) return guardarEn('clients')(datos);
+  const viejo = buscarEn('clients', id);
+  const copias = datos.name && datos.name !== viejo?.name
+    ? ['repairs', 'budgets', 'vehicles'].flatMap(t => leer()[t].filter(x => x.clientId === id).map(x => ({ update: `${t}/${x.id}`, datos: { clientName: datos.name } }))) : [];
+  await aplicar([{ update: `clients/${id}`, datos }, ...copias]);
+  return id;
+}
+export const guardarVehiculo = guardarEn('vehicles');
+export const guardarProveedor = guardarEn('suppliers');
+export const guardarCategoria = guardarEn('categories');
+export const guardarGasto = guardarEn('expenses');
+export const guardarTurno = guardarEn('appointments');
+export const guardarArmado = guardarEn('jobs');
+export const borrar = (tabla, id) => aplicar([{ borrar: `${tabla}/${id}` }]);
+
+// ── Repuestos ──
+export async function guardarProducto({ id, ...p }) {
+  const datos = { ...p };
+  ['minStock', 'cost', 'salePrice', 'quantity'].forEach(k => { if (k in datos) datos[k] = num(datos[k]); });
+  // La cantidad de un repuesto existente solo cambia con movimientos, para no pisar ventas.
+  if (id) delete datos.quantity;
+  return guardarEn('inventory')({ id, ...datos });
+}
+export const ajustarStock = (id, delta, motivo) => aplicar(moverStock(id, delta, motivo));
+export const ajustarVarios = (cambios, motivo) => aplicar(cambios.flatMap(c => moverStock(c.id, c.delta, motivo)));
+
+// ── Compras: suman stock, actualizan el costo y quedan como deuda o pago ──
+export async function crearCompra({ items, ...c }) {
+  const id = nuevoId('purchases');
+  const ops = [];
+  const final = items.map(it => {
+    const qty = num(it.qty), cost = num(it.cost);
+    if (it.id) { ops.push(...moverStock(it.id, qty, `Compra a ${c.proveedor}`, cost ? { cost, supplier: c.proveedor } : {})); return { id: it.id, name: it.name, qty, cost }; }
+    const pid = nuevoId('inventory');
+    ops.push({ set: `inventory/${pid}`, datos: { name: it.name, barcode: it.barcode || '', sku: it.barcode || '', location: '', categoryId: '', supplier: c.proveedor, quantity: qty, minStock: 1, cost, salePrice: 0, createdAt: AHORA, createdBy: quien() } });
+    return { id: pid, name: it.name, qty, cost };
+  });
+  if (c.proveedor && !leer().suppliers.some(s => s.name.toLowerCase() === c.proveedor.toLowerCase())) {
+    ops.push({ set: `suppliers/${nuevoId('suppliers')}`, datos: { name: c.proveedor, phone: '', cuit: '', createdAt: AHORA } });
+  }
+  ops.push({ set: `purchases/${id}`, datos: { ...c, items: final, total: num(c.total), iva: num(c.iva), createdAt: AHORA, createdBy: quien(), ...(c.pagada ? { pagadaEn: c.fecha } : {}) } });
+  await aplicar(ops);
+  return id;
+}
+export const pagarCompra = (id, medio) => aplicar([{ update: `purchases/${id}`, datos: { pagada: true, pagadaEn: hoyISO(), medio } }]);
+export async function borrarCompra(id) {
+  const c = buscarEn('purchases', id);
+  await aplicar([{ borrar: `purchases/${id}` }, ...c.items.flatMap(it => moverStock(it.id, -it.qty, `Compra a ${c.proveedor} borrada`))]);
+}
+
+// ── Fotos ──
+export const guardarFoto = (repairId, data) => aplicar([{ set: `photos/${nuevoId('photos')}`, datos: { repairId, data, date: AHORA, user: quien() } }]);
+
+// ── Ajustes ──
+export const guardarTaller = tallerConfig => aplicar([{ set: 'config', datos: { tallerConfig } }]);
+export async function guardarUsuario({ claveNueva, ...u }) {
+  const lista = leer().config.tallerUsers || [];
+  const viejo = lista.find(x => x.id === u.id);
+  const nuevo = { ...viejo, ...u, id: u.id || String(Date.now()) };
+  if (claveNueva) { nuevo.clave = await cifrarClave(claveNueva); delete nuevo.password; }
+  await aplicar([{ set: 'config', datos: { tallerUsers: viejo ? lista.map(x => (x.id === u.id ? nuevo : x)) : [...lista, nuevo] } }]);
+}
+export const borrarUsuario = id => aplicar([{ set: 'config', datos: { tallerUsers: leer().config.tallerUsers.filter(x => x.id !== id) } }]);

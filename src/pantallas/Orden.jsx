@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine } from 'lucide-react';
+import { useDato } from '../nucleo/almacen';
+import { actualizarOrden, borrarOrden, quitarCobro, facturar } from '../nucleo/acciones';
+import { ESTADOS, estadoDe, proximoEstado, estadoCobro, saldoDe, totalDe, totalACobrar, plata, fechaCorta, hace, numeroOrden, faltaFacturar, ordenDeOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente } from '../nucleo/reglas';
+import { imprimirOrden } from '../nucleo/imprimir';
+import { Cabecera, Patente, Estado, Boton, Confirmar, Vacio } from '../ui/piezas';
+import { PanelTrabajo, PanelRevision, HojaEntrega } from '../ui/PanelesOrden';
+import Adjuntos from '../ui/Adjuntos';
+import { HojaCobro, HojaFactura, HojaItems } from '../ui/HojasOrden';
+import { escanear, hacer, avisar } from '../ui/avisos';
+import { ir, reemplazar } from '../ui/ruta';
+
+export function Renglones({ x, total }) {
+  return (
+    <div className="renglones">
+      {(x.partsUsed || []).map((it, i) => <div key={i}><span>{it.name}{Number(it.qty) !== 1 && <span className="d">{it.qty} a {plata(it.cost)}</span>}</span><span>{plata(it.cost * it.qty)}</span></div>)}
+      {(x.extras || []).map((e, i) => <div key={`e${i}`}><span>{e.desc}</span><span>{plata(e.price * (e.qty || 1))}</span></div>)}
+      {Number(x.laborCost) > 0 && <div><span>Mano de obra</span><span>{plata(x.laborCost)}</span></div>}
+      <div className="total"><span>Total</span><span>{plata(total)}</span></div>
+    </div>
+  );
+}
+
+export default function Orden({ id }) {
+  const r = useDato('repairs').find(x => x.id === id);
+  const clients = useDato('clients');
+  const config = useDato('config');
+  const budgets = useDato('budgets');
+  const [hoja, setHoja] = useState('');
+  const [cobroABorrar, setCobroABorrar] = useState(-1);
+  if (!r) return <Vacio titulo="Esta orden ya no existe"><button className="btn" onClick={() => reemplazar('taller')}>Ir al taller</button></Vacio>;
+
+  const cliente = clients.find(c => c.id === r.clientId);
+  const tel = cliente?.phone || r.clientPhone;
+  const estado = estadoDe(r), sig = proximoEstado(r);
+  const cobro = estadoCobro(r), saldo = saldoDe(r), total = totalDe(r), aCobrar = totalACobrar(r);
+  const facturaPendiente = faltaFacturar(r, clients);
+  const cerrar = () => setHoja('');
+  const nombre = (r.clientName || '').split(' ')[0];
+  const aviso = `Hola ${nombre}, tu ${r.vehicle || 'auto'}${r.plate ? ` (${formatearPatente(r.plate)})` : ''} ya está listo para retirar.${saldo > 0 ? ` El total es ${plata(saldo)}.` : ''} ¡Te esperamos!`;
+
+  // Un solo botón grande: lo que sigue.
+  let accion;
+  if (sig && estado.id !== 'listo') accion = <Boton className="btn primario" alTocar={() => actualizarOrden(id, { status: sig.id })} exito={sig.paso}>{estado.accion}</Boton>;
+  else if (facturaPendiente) accion = <button className="btn primario" onClick={() => setHoja('factura')}>Cargar factura</button>;
+  else if (saldo > 0 && (estado.id === 'entregado' || !r.oc)) accion = <button className="btn primario" onClick={() => setHoja('cobro')}>Cobrar {plata(saldo)}</button>;
+  else if (sig) accion = <button className="btn primario" onClick={() => setHoja('entrega')}>Entregar auto</button>;
+
+  return (
+    <>
+      <Cabecera titulo={`Orden ${numeroOrden(r)}`} detalle={`Entró ${hace(r.date)}`} atras={['taller']}>
+        <button className="icono-btn" onClick={() => imprimirOrden(r, config.tallerConfig) || avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error')} aria-label="Imprimir orden"><Printer /></button>
+        <button className="icono-btn" onClick={() => ir('orden', id, 'editar')} aria-label="Editar orden"><Pencil /></button>
+      </Cabecera>
+      <div className="dos">
+        <div className="pila">
+          <section className="panel auto-panel">
+            <div className="fila-auto"><Patente p={r.plate} grande /><div><h2>{r.vehicle || 'Vehículo sin datos'}</h2><p className="suave">{[r.km && `${Number(r.km).toLocaleString('es-AR')} km`, r.interno && `interno ${r.interno}`, r.dependencia].filter(Boolean).join(', ')}</p></div></div>
+            {r.description && <p style={{ whiteSpace: 'pre-wrap' }}>{r.description}</p>}
+            <div className="pasos" role="group" aria-label="Etapa">
+              {ESTADOS.map((e, i) => <button key={e.id} className={e === estado ? 'actual' : i < ESTADOS.indexOf(estado) ? 'hecho' : ''} aria-current={e === estado ? 'step' : undefined} onClick={() => e !== estado && (e.id === 'entregado' ? setHoja('entrega') : hacer(() => actualizarOrden(id, { status: e.id }), e.paso))}>{e.paso}</button>)}
+            </div>
+            {r.notes && <p className="nota-caja">{r.notes}</p>}
+          </section>
+
+          <PanelTrabajo r={r} />
+
+          <section className="panel">
+            <div className="titulo-panel"><h2>Precio</h2><button className="enlace" onClick={() => setHoja('items')}>{total ? 'Cambiar' : 'Cargar'}</button></div>
+            {total > 0 || r.partsUsed?.length ? <Renglones x={r} total={total} /> : <p className="suave">Todavía no cargaste repuestos ni mano de obra.</p>}
+            {aCobrar !== total && aCobrar > 0 && <div className="alerta" style={{ marginTop: 10 }}>{r.montoOC ? 'La orden de compra es por' : 'El total acordado es'} {plata(aCobrar)}: se cobra ese importe.</div>}
+            {estado.id !== 'entregado' && <button className="btn gris ancho" style={{ marginTop: 12 }} onClick={() => escanear({ trabajoId: id })}><ScanLine />Escanear repuestos</button>}
+          </section>
+
+          <PanelRevision r={r} tel={tel} />
+          <Adjuntos id={id} titulo="Fotos" />
+        </div>
+
+        <div className="pila">
+          <section className="panel">
+            <div className="titulo-panel"><h2>{r.clientName || 'Sin cliente'}</h2>{cliente && <button className="enlace" onClick={() => ir('cliente', cliente.id)}>Ver ficha</button>}</div>
+            {telefonoWhatsApp(tel) ? (
+              <div className="botones">
+                <a className="btn" href={mensajeWhatsApp(tel, estado.id === 'listo' ? aviso : `Hola ${nombre}, `)} target="_blank" rel="noreferrer"><MessageCircle />{estado.id === 'listo' ? 'Avisar que está listo' : 'WhatsApp'}</a>
+                <a className="btn" href={`tel:${tel}`}><Phone />Llamar</a>
+              </div>
+            ) : <p className="suave">Sin teléfono cargado.</p>}
+          </section>
+
+          <section className="panel">
+            <div className="titulo-panel"><h2>Cobro</h2><Estado tipo={cobro.tipo}>{cobro.texto}</Estado></div>
+            {(r.payments || []).length > 0 && (
+              <div className="renglones">
+                {r.payments.map((p, i) => (
+                  <div key={i} style={{ alignItems: 'center' }}><span>{fechaCorta(p.date)}{p.medio && `, ${p.medio.toLowerCase()}`}{p.retenciones > 0 && <span className="d">y {plata(p.retenciones)} de retenciones</span>}</span>
+                    <span>{plata(p.amount)} <button className="icono-btn" style={{ width: 36, height: 36, display: 'inline-grid', verticalAlign: 'middle' }} onClick={() => setCobroABorrar(i)} aria-label="Quitar cobro"><Trash2 /></button></span></div>
+                ))}
+              </div>
+            )}
+            {saldo > 0 && <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('cobro')}><Plus />{r.payments?.length ? 'Otro cobro' : 'Registrar cobro o seña'}</button>}
+          </section>
+
+          {(ordenDeOrganismo(r, clients) || r.factura || aCobrar > 0) && (
+            <section className="panel">
+              <div className="titulo-panel"><h2>Factura</h2>{r.factura && <button className="enlace" onClick={() => setHoja('factura')}>Cambiar</button>}</div>
+              {r.oc && <p>Orden de compra {r.oc.numero} por {plata(r.oc.monto)}</p>}
+              {budgets.some(b => b.id === r.budgetId) && <button className="enlace" onClick={() => ir('presupuesto', r.budgetId)}>Ver presupuesto</button>}
+              {r.factura ? <><p>{r.factura.tipo} {r.factura.numero}<br /><span className="suave">{fechaCorta(r.factura.fecha)}, {plata(r.factura.monto)}</span></p><Boton className="enlace rojo" alTocar={() => facturar(id, null)} exito="Factura quitada">Quitar factura</Boton></>
+                : <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('factura')}>Cargar factura</button>}
+            </section>
+          )}
+          <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar orden</button>
+        </div>
+      </div>
+      {accion && <div className="siguiente">{accion}</div>}
+
+      <HojaCobro r={r} abierta={hoja === 'cobro'} cerrar={cerrar} />
+      <HojaFactura r={r} abierta={hoja === 'factura'} cerrar={cerrar} />
+      <HojaEntrega r={r} abierta={hoja === 'entrega'} cerrar={cerrar} />
+      <HojaItems r={r} abierta={hoja === 'items'} cerrar={cerrar} />
+      <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar esta orden?" texto={`Se borra para siempre${r.payments?.length ? ', con sus cobros' : ''}. Los repuestos vuelven al stock.`} boton="Borrar orden" accion={() => borrarOrden(id)} exito="Orden borrada" luego={() => reemplazar('taller')} />
+      <Confirmar abierta={cobroABorrar >= 0} cerrar={() => setCobroABorrar(-1)} titulo="¿Quitar este cobro?" texto="Deja de contar en la caja y la orden vuelve a figurar con esa deuda." boton="Quitar cobro" accion={() => quitarCobro(id, cobroABorrar)} exito="Cobro quitado" luego={() => setCobroABorrar(-1)} />
+    </>
+  );
+}

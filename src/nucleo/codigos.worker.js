@@ -87,6 +87,8 @@ atender(async ({ img, reforzar }) => {
   const dar = (x, dudoso) => ({ texto: x.text, formato: x.format, dudoso, puntos: x.position && [x.position.topLeft, x.position.topRight, x.position.bottomRight, x.position.bottomLeft] });
   const i = new ImageData(img.data, img.width, img.height);
   let r = await leer(i);
+  // El QR de la página del fabricante no sirve si al lado está el código de barras.
+  if (r && /^https?:/i.test(r.text)) r = await leer(i, { formats: BASE.formats.filter(f => f !== 'QRCode') }) || r;
   if (r) { const x = dar(r); return { ...x, puntos: x.puntos && !/QR|Matrix/i.test(r.format) ? cenir(i, x.puntos) : x.puntos }; }
   if (!reforzar) return null;
   const parejo = aplanar(i);

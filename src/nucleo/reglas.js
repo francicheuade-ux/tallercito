@@ -188,7 +188,17 @@ export const mensajeWhatsApp = (tel, texto) => `https://wa.me/${telefonoWhatsApp
 
 // Sin ceros adelante: el mismo código puede venir como UPC (12 cifras) o EAN (13).
 const mismoCodigo = x => String(x).trim().replace(/^0+(?=\d{6})/, '');
-export const codigoDe = (inventory, c) => inventory.find(p => [p.barcode, p.sku, p.id].some(x => x && mismoCodigo(x) === mismoCodigo(c)));
+// Muchas cajas traen un QR que solo lleva a la página del fabricante: no dice qué repuesto es.
+export const esPagina = c => /^https?:\/\//i.test(String(c).trim());
+// La etiqueta propia se puede escribir con o sin guion.
+const mismaEtiqueta = x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const codigoDe = (inventory, c) => {
+  if (!String(c).trim()) return undefined;
+  const propio = inventory.find(p => p.etiqueta && mismaEtiqueta(p.etiqueta) === mismaEtiqueta(c));
+  if (propio) return propio;
+  const son = inventory.filter(p => [p.barcode, p.sku, p.id].some(x => x && mismoCodigo(x) === mismoCodigo(c)));
+  return esPagina(c) && son.length > 1 ? undefined : son[0];
+};
 
 export const itemsLimpios = items => items.filter(it => it.name?.trim()).map(it => ({ ...(it.id ? { id: it.id } : {}), ...(it.barcode ? { barcode: it.barcode } : {}), name: it.name.trim(), qty: num(it.qty) || 1, cost: num(it.cost) }));
 

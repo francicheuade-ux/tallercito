@@ -1,6 +1,6 @@
 import { plata, formatearPatente, aFecha, totalDe, numeroOrden } from './reglas';
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ESTILO = `*{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,Arial,sans-serif;color:#15181E;max-width:800px;margin:0 auto;padding:36px;font-size:14px;line-height:1.45}
@@ -48,10 +48,11 @@ const tabla = (x, conPrecio) => {
 ${items.map(it => fila(it.name, it.qty, plata(it.cost), plata((Number(it.cost) || 0) * (Number(it.qty) || 0)))).join('')}${mano ? fila('Mano de obra', '', '', plata(mano)) : ''}</tbody></table>`;
 };
 
-function abrir(titulo, cuerpo) {
+const abrir = (titulo, cuerpo) => abrirHoja(titulo, ESTILO, cuerpo);
+export function abrirHoja(titulo, estilo, cuerpo) {
   const w = window.open('', '_blank');
   if (!w) return false;
-  w.document.write(`<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(titulo)}</title><style>${ESTILO}</style></head><body>${cuerpo}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+  w.document.write(`<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(titulo)}</title><style>${estilo}</style></head><body>${cuerpo}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
   w.document.close();
   return true;
 }

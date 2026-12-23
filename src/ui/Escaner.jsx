@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus } from 'lucide-react';
+import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck } from 'lucide-react';
 import { useDato, leer } from '../nucleo/almacen';
 import { guardarProducto, ajustarVarios, actualizarOrden } from '../nucleo/acciones';
 import { prenderCamara } from '../nucleo/camara';
 import { prepararCodigos, leerCodigo, prepararPatentes, soltarLectores, leerPatente, leerFoto, parecidas } from '../nucleo/lectores';
-import { formatearPatente, normalizarPatente, descripcionVehiculo, plata, num, aFecha, codigoDe } from '../nucleo/reglas';
+import { formatearPatente, normalizarPatente, descripcionVehiculo, plata, num, aFecha, codigoDe, esPagina } from '../nucleo/reglas';
 import { Patente, Contador, Campo, Plata } from './piezas';
 import { avisar, hacer } from './avisos';
 import { ir } from './ruta';
@@ -28,7 +28,7 @@ const pareceP = t => /^([A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3}|[A-Z]\d{3}[A-Z]{3})$
 
 // contexto: { trabajoId } carga a esa orden; { alCodigo } o { alPatente } devuelven una sola lectura.
 export default function Escaner({ cerrar, contexto }) {
-  const repairs = useDato('repairs'), vehicles = useDato('vehicles'), inventory = useDato('inventory');
+  const repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const dialogo = useRef(null);
   const video = useRef(null);
   const cam = useRef(null);
@@ -51,6 +51,7 @@ export default function Escaner({ cerrar, contexto }) {
   const [sugeridas, setSugeridas] = useState([]);
   const [dificil, setDificil] = useState(false);
   const [mirando, setMirando] = useState(false); // leyendo una foto
+  const [pagina, setPagina] = useState(false); // vio un QR que solo lleva a una web
   const [lente, setLente] = useState('');
 
   // Reconoce solo qué hay adelante. Si ya hay repuestos leídos, deja de buscar patentes.
@@ -100,18 +101,21 @@ export default function Escaner({ cerrar, contexto }) {
   const cambiarLente = () => setLente(cam.current.siguiente());
 
   const sumar = useCallback(codigo => {
-    const limpio = String(codigo).trim();
-    if (!limpio) return;
-    pitar();
-    if (contexto?.alCodigo) { cerrar(); contexto.alCodigo(limpio); return; }
-    const prod = codigoDe(inventory, limpio);
+    const leido = String(codigo).trim();
+    if (!leido) return;
+    const prod = codigoDe(leer().inventory, leido);
+    if (!prod && esPagina(leido)) { setPagina(true); return; }
+    pitar(); setPagina(false);
+    if (contexto?.alCodigo) { cerrar(); contexto.alCodigo(leido); return; }
+    // La etiqueta propia y el código de fábrica son el mismo repuesto: suman en un solo renglón.
+    const limpio = prod?.id || leido;
     setLeidos(ls => {
       const i = ls.findIndex(l => l.codigo === limpio);
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l));
       return [{ codigo: limpio, prod, qty: 1, nombre: '', precio: '' }, ...ls];
     });
     setUltimo(() => ({ clave: Date.now(), codigo: limpio, nombre: prod?.name || 'Código nuevo', nuevo: !prod, dato: prod ? [prod.location && `En ${prod.location}`, `quedan ${prod.quantity ?? 0}`, (prod.salePrice || prod.cost) ? plata(prod.salePrice || prod.cost) : ''].filter(Boolean).join(', ') : '' }));
-  }, [inventory, contexto, cerrar]);
+  }, [contexto, cerrar]);
 
   const encontrar = useCallback(p => { pitar(); setSugeridas([]); setPlaca(normalizarPatente(p)); }, []);
 
@@ -126,12 +130,12 @@ export default function Escaner({ cerrar, contexto }) {
         try {
           const r = await leerCodigo(video.current, i);
           if (!vivo) return;
-          const ahora = Date.now(), p = previo.current;
+          const ahora = Date.now(), p = previo.current, clave = r && (codigoDe(leer().inventory, r.texto)?.id || r.texto);
           if (r) {
-            if (r.puntos) setMarca({ puntos: r.puntos, ok: !r.debil || p.texto === r.texto || p.debil === r.texto, t: ahora });
-            if (r.texto === p.texto && ahora - p.t < 1500) p.t = ahora; // el mismo repuesto sigue frente a la cámara
+            if (r.puntos) setMarca({ puntos: r.puntos, ok: !r.debil || p.texto === clave || p.debil === r.texto, t: ahora });
+            if (clave === p.texto && ahora - p.t < 1500) p.t = ahora; // el mismo repuesto sigue frente a la cámara
             else if (r.debil && p.debil !== r.texto) p.debil = r.texto;
-            else { previo.current = { texto: r.texto, t: ahora, debil: '' }; setDificil(false); sumar(r.texto); }
+            else { previo.current = { texto: clave, t: ahora, debil: '' }; setDificil(false); sumar(r.texto); }
           }
         } catch { /* cuadro sin código */ }
         await espera(Math.max(10, 60 - (performance.now() - t0)));
@@ -225,7 +229,7 @@ export default function Escaner({ cerrar, contexto }) {
       return;
     }
     setGuardando(true);
-    const entrada = destinoActual === 'entrada';
+    const entrada = destinoActual === 'entrada', contar = destinoActual === 'contar';
     const ok = await hacer(async () => {
       const items = [];
       for (const l of leidos) {
@@ -235,6 +239,11 @@ export default function Escaner({ cerrar, contexto }) {
         const name = l.nombre.trim(), cost = num(l.precio);
         const id = await guardarProducto({ name, barcode: l.codigo, sku: l.codigo, location: '', categoryId: '', supplier: '', salePrice: cost, cost: 0, minStock: 1, quantity: l.qty });
         items.push({ id, name, qty: l.qty, cost, nuevo: true });
+      }
+      if (contar) {
+        const cambios = items.filter(x => !x.nuevo).map(x => ({ id: x.id, delta: x.qty - (Number(leer().inventory.find(p => p.id === x.id)?.quantity) || 0) })).filter(x => x.delta);
+        if (cambios.length) await ajustarVarios(cambios, 'Conteo (escáner)');
+        return;
       }
       if (entrada) {
         const viejos = items.filter(x => !x.nuevo);
@@ -248,23 +257,24 @@ export default function Escaner({ cerrar, contexto }) {
         else partes.push({ id, name, qty, cost });
       });
       await actualizarOrden(trabajoDestino.id, { partsUsed: partes });
-    }, entrada ? `Sumaste ${unidadesTxt(total)} al stock` : `Cargaste ${unidadesTxt(total)} a ${formatearPatente(trabajoDestino?.plate) || 'la orden'}`);
+    }, contar ? 'Stock corregido con lo que contaste' : entrada ? `Sumaste ${unidadesTxt(total)} al stock` : `Cargaste ${unidadesTxt(total)} a ${formatearPatente(trabajoDestino?.plate) || 'la orden'}`);
     if (!ok) { setGuardando(false); return; }
     cerrar();
-    if (!entrada) ir('orden', trabajoDestino.id);
+    if (!entrada && !contar) ir('orden', trabajoDestino.id);
   };
 
   // ── Patente encontrada ──
   const vehiculo = placa ? vehicles.find(v => normalizarPatente(v.plate) === placa) : null;
   const ordenAbierta = placa ? repairs.find(r => normalizarPatente(r.plate) === placa && r.status !== 'entregado') : null;
   const historial = placa ? repairs.filter(r => normalizarPatente(r.plate) === placa).length : 0;
-  const textoBoton = destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
+  const textoBoton = destinoActual === 'contar' ? 'Dejar estas cantidades' : destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
     : trabajoDestino ? `Cargar a ${formatearPatente(trabajoDestino.plate) || trabajoDestino.orderNumber}` : 'Elegí dónde van';
 
   const ayuda = camara.estado === 'permiso' ? 'La cámara está bloqueada. Dale permiso en los ajustes del navegador, o sacá una foto con el botón.'
     : camara.estado === 'error' ? 'No pudimos abrir la cámara. Sacá una foto con el botón o escribilo.'
       : camara.estado === 'cargando' ? 'Abriendo la cámara…'
         : mirando ? 'Leyendo…'
+          : pagina ? 'Ese QR lleva a la página del fabricante. Apuntá al código de barras.'
           : dificil && !ultimo ? `¿No lo toma? Alejá un poco el teléfono${camara.linterna ? ', prendé la linterna' : ''} o tocá el botón redondo.`
             : contexto?.alPatente ? 'Apuntá a la patente' : buscaPatente ? 'Apuntá a un código o a una patente' : 'Apuntá al código de barras';
   const conCamara = !['permiso', 'error'].includes(camara.estado);
@@ -355,7 +365,13 @@ export default function Escaner({ cerrar, contexto }) {
               <span className="cuerpo"><span className="titulo">Entró mercadería</span><span className="detalle">Suma las cantidades al stock</span></span>
               <span className="radio" />
             </button>
+            <button role="radio" aria-checked={destinoActual === 'contar'} className="cam-opcion" onClick={() => setDestino('contar')}>
+              <span className="cam-icono"><ClipboardCheck /></span>
+              <span className="cuerpo"><span className="titulo">Estoy contando el stock</span><span className="detalle">Corrige la cantidad de lo que escaneaste</span></span>
+              <span className="radio" />
+            </button>
           </div>
+          {destinoActual === 'contar' && leidos.some(l => l.prod) && <div className="cam-lista">{leidos.filter(l => l.prod).map(l => <div className="cam-item" key={l.codigo}><span className="cuerpo"><span className="titulo">{l.prod.name}</span><span className="detalle">{l.qty === (Number(l.prod.quantity) || 0) ? `Hay ${l.qty}, coincide` : `Decía ${l.prod.quantity || 0}, contaste ${l.qty}`}</span></span><Contador valor={l.qty} cambiar={q => cambiarQty(l.codigo, Math.max(1, q))} min={1} etiqueta={l.prod.name} /></div>)}</div>}
           {nuevos.length > 0 && destinoActual && (
             <div className="cam-nuevos">
               <p className="cam-sub">{nuevos.length === 1 ? 'Este código no está en tu stock' : 'Estos códigos no están en tu stock'}</p>

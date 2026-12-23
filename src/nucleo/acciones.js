@@ -192,6 +192,18 @@ export async function guardarProducto({ id, ...p }) {
   if (id) delete datos.quantity;
   return guardarEn('inventory')({ id, ...datos });
 }
+// Código propio para la etiqueta: corto, único y fácil de escribir a mano. No reemplaza al de fábrica.
+export async function asegurarEtiquetas(ids) {
+  const { inventory } = leer(), usados = new Set(inventory.map(p => p.etiqueta));
+  const faltan = inventory.filter(p => ids.includes(p.id) && !p.etiqueta);
+  if (!faltan.length) return;
+  await aplicar(faltan.map(p => {
+    let etiqueta;
+    do etiqueta = `TM-${10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000}`; while (usados.has(etiqueta));
+    usados.add(etiqueta);
+    return { update: `inventory/${p.id}`, datos: { etiqueta } };
+  }));
+}
 export const ajustarStock = (id, delta, motivo) => aplicar(moverStock(id, delta, motivo));
 export const ajustarVarios = (cambios, motivo) => aplicar(cambios.flatMap(c => moverStock(c.id, c.delta, motivo)));
 

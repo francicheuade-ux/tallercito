@@ -1,7 +1,7 @@
 // Lectores del escáner: códigos de barras y patentes, cada uno en su propio worker.
 import { trabajador } from './trabajador';
 import { capturar, deFoto } from './camara';
-import { normalizarPatente } from './reglas';
+import { normalizarPatente, esPagina } from './reglas';
 
 const codigos = trabajador(() => new Worker(new URL('./codigos.worker.js', import.meta.url), { type: 'module' }));
 const patentes = trabajador(() => new Worker(new URL('./patentes.worker.js', import.meta.url), { type: 'module' }));
@@ -44,7 +44,7 @@ export async function leerCodigo(video, vuelta) {
   if (!toma) return null;
   const n = await lectorDelTelefono();
   if (n) {
-    const [r] = await n.detect(toma.img).catch(() => []);
+    const vistos = await n.detect(toma.img).catch(() => []), r = vistos.find(x => !esPagina(x.rawValue)) || vistos[0];
     if (r?.rawValue) return ubicado(unificar({ texto: r.rawValue, formato: r.format, puntos: r.cornerPoints }), toma);
   }
   return ubicado(unificar(await enviar(codigos, toma.img, { reforzar })), toma);

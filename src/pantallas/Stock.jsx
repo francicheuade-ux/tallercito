@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Package, MessageCircle, Copy, Wrench } from 'lucide-react';
+import { Plus, Package, QrCode, MessageCircle, Copy, Wrench } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { bajo, buscar, num, plata, totalDe, mensajeWhatsApp, telefonoWhatsApp } from '../nucleo/reglas';
 import { Cabecera, Buscador, Pestanas, Vacio } from '../ui/piezas';
@@ -9,6 +9,7 @@ import { hacer, avisar } from '../ui/avisos';
 import { HojaArmado } from '../ui/Armados';
 import { cuantoPedir, mensajePedido } from '../nucleo/proceso';
 import { Contador } from '../ui/piezas';
+import HojaEtiquetas from '../ui/HojaEtiquetas';
 import { ir, useCompu } from '../ui/ruta';
 
 export default function Stock() {
@@ -20,15 +21,17 @@ export default function Stock() {
   const [cat, setCat] = useState('');
   const jobs = useDato('jobs');
   const [armado, setArmado] = useState(null);
+  const [etiquetas, setEtiquetas] = useState(null);
   const categoria = p => categories.find(c => c.id === p.categoryId)?.name;
-  const lista = inventory.filter(p => (q || vista === 'todos' || bajo(p)) && (!cat || p.categoryId === cat) && buscar(q, p.name, p.sku, p.barcode, p.location, p.supplier, p.description, categoria(p)))
+  const lista = inventory.filter(p => (q || vista === 'todos' || bajo(p)) && (!cat || p.categoryId === cat) && buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.supplier, p.description, categoria(p)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
   const valor = inventory.reduce((s, p) => s + Math.max(0, Number(p.quantity) || 0) * (Number(p.cost) || 0), 0);
   return (
     <div className="angosta">
-      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}><button className="btn primario" onClick={() => (vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
+      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}>{vista !== 'armados' && lista.length > 0 && <button className="btn" aria-label="Imprimir etiquetas" onClick={() => setEtiquetas(lista.map(p => ({ id: p.id, n: 1 })))}><QrCode />{compu && 'Etiquetas'}</button>}<button className="btn primario" onClick={() => (vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
       <Buscador valor={q} cambiar={setQ} placeholder="Nombre, código, estante o proveedor" />
       <Pestanas etiqueta="Ver" valor={vista} cambiar={setVista} opciones={[{ id: 'todos', titulo: 'Todos' }, { id: 'reponer', titulo: 'Para reponer', cuenta: inventory.filter(bajo).length }, { id: 'armados', titulo: 'Trabajos armados' }]} />
+      <HojaEtiquetas pedido={etiquetas} cerrar={() => setEtiquetas(null)} />
       <HojaArmado j={armado} abierta={!!armado} cerrar={() => setArmado(null)} />
       {vista === 'reponer' && !q && !cat && lista.length > 0 ? <Pedidos lista={lista} /> : vista === 'armados' && !q ? <ListaArmados jobs={jobs} abrir={setArmado} /> : <>
       {categories.length > 0 && <div className="campo" style={{ marginBottom: 14 }}><select value={cat} onChange={e => setCat(e.target.value)} aria-label="Categoría"><option value="">Todas las categorías</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}

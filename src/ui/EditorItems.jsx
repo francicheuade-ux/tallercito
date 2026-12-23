@@ -10,7 +10,7 @@ import { escanear, avisar } from './avisos';
 export default function EditorItems({ items, cambiar, compra }) {
   const inventory = useDato('inventory');
   const [q, setQ] = useState('');
-  const hallados = q.trim() ? inventory.filter(p => buscar(q, p.name, p.sku, p.barcode, p.location, p.description)).slice(0, 6) : [];
+  const hallados = q.trim() ? inventory.filter(p => buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.description)).slice(0, 6) : [];
   const precio = p => (compra ? p.cost : p.salePrice || p.cost) || '';
 
   const sumarProducto = p => {

@@ -1,19 +1,23 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, QrCode } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { crearCompra, pagarCompra, borrarCompra } from '../nucleo/acciones';
 import { COMPROBANTES, MEDIOS, fechaLarga, hoyISO, ivaDe, num, plata, totalItems, itemsLimpios } from '../nucleo/reglas';
 import { Cabecera, Campo, Plata, Boton, Confirmar, Vacio, Estado, Hoja } from '../ui/piezas';
 import EditorItems from '../ui/EditorItems';
 import { hacer, avisar } from '../ui/avisos';
+import HojaEtiquetas from '../ui/HojaEtiquetas';
 import { reemplazar } from '../ui/ruta';
 
 export default function Compra({ id }) {
   const c = useDato('purchases').find(x => x.id === id);
   const [hoja, setHoja] = useState('');
+  const [etiquetas, setEtiquetas] = useState(null);
+  const inventory = useDato('inventory');
   if (id === 'nueva') return <Nueva />;
   if (!c) return <Vacio titulo="Esta compra ya no existe"><button className="btn" onClick={() => reemplazar('compras')}>Ver compras</button></Vacio>;
   const cerrar = () => setHoja('');
+  const conEtiqueta = (c.items || []).filter(it => inventory.some(p => p.id === it.id));
   return (
     <div className="angosta">
       <Cabecera titulo={c.proveedor} detalle={fechaLarga(c.fecha)} atras={['compras']} />
@@ -22,9 +26,11 @@ export default function Compra({ id }) {
           <div className="titulo-panel"><h2>{[c.comprobante, c.numero].filter(Boolean).join(' ')}</h2><Estado tipo={c.pagada ? 'pago' : 'rojo'}>{c.pagada ? `Pagada, ${(c.medio || '').toLowerCase()}` : 'A pagar'}</Estado></div>
           <div className="renglones">{(c.items || []).map((it, i) => <div key={i}><span>{it.name}<span className="d">{it.qty} a {plata(it.cost)}</span></span><span>{plata(it.qty * it.cost)}</span></div>)}{c.iva > 0 && <div><span>IVA incluido</span><span>{plata(c.iva)}</span></div>}<div className="total"><span>Total</span><span>{plata(c.total)}</span></div></div>
         </section>
+        {conEtiqueta.length > 0 && <button className="btn" onClick={() => setEtiquetas(conEtiqueta.map(it => ({ id: it.id, n: Math.max(1, Math.round(Number(it.qty) || 1)) })))}><QrCode />Imprimir etiquetas</button>}
         <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar compra</button>
       </div>
       {!c.pagada && <div className="siguiente"><button className="btn primario" onClick={() => setHoja('pagar')}>Marcar como pagada</button></div>}
+      <HojaEtiquetas pedido={etiquetas} cerrar={() => setEtiquetas(null)} />
       <Hoja abierta={hoja === 'pagar'} cerrar={cerrar} titulo="¿Cómo la pagaste?"><div className="opciones">{MEDIOS.map(m => <Boton key={m} className="" alTocar={() => pagarCompra(id, m)} exito="Compra pagada" luego={cerrar}>{m}</Boton>)}</div></Hoja>
       <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar esta compra?" texto="Se borra para siempre y los repuestos se descuentan del stock." boton="Borrar compra" accion={() => borrarCompra(id)} exito="Compra borrada" luego={() => reemplazar('compras')} />
     </div>

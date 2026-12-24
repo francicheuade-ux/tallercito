@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Download, FolderOpen, Share2, TriangleAlert } from 'lucide-react';
 import { leerFotos, useDato } from '../nucleo/almacen';
+import { hayInforme, partesInforme } from '../nucleo/informe';
 import { formatearPatente } from '../nucleo/reglas';
 import { Boton, Hoja } from './piezas';
 import { avisar } from './avisos';
@@ -13,6 +14,7 @@ function Cuerpo({ b, r }) {
   const taller = useDato('config').tallerConfig || {};
   const [adj, setAdj] = useState(null);
   const [conFotos, setConFotos] = useState(true);
+  const [conInforme, setConInforme] = useState(true);
   const [lista, setLista] = useState(null);
   const x = b || r, oc = b?.oc || r?.oc, idB = b?.id, idR = r?.id;
   useEffect(() => {
@@ -30,7 +32,7 @@ function Cuerpo({ b, r }) {
   const armar = async () => {
     const { armarCarpeta } = await import('../nucleo/carpeta');
     const empresa = (taller.empresas || []).find(e => e.id === b?.empresaId) || taller.empresas?.[0] || { nombre: taller.nombre };
-    const c = await armarCarpeta({ x, b, r, empresa, adjuntosOC: adj.oc, adjuntosFactura: adj.factura, fotos: conFotos ? adj.fotos : [] });
+    const c = await armarCarpeta({ x, b, r, empresa, adjuntosOC: adj.oc, adjuntosFactura: adj.factura, fotos: conFotos ? adj.fotos : [], informe: conInforme && r && hayInforme(r) ? partesInforme(r) : [] });
     const file = new File([c.archivo], nombre, { type: 'application/pdf' });
     setLista({ file, hojas: c.hojas, fallidos: c.fallidos });
     return true;
@@ -50,6 +52,7 @@ function Cuerpo({ b, r }) {
         {renglon(!!b, 'Presupuesto', 'Esta orden no salió de un presupuesto')}
         {renglon(adj.oc.length > 0, `Orden de compra${adj.oc.length ? `, ${cuantos(adj.oc.length)}` : ''}`, b ? 'Falta el papel: subilo en el presupuesto' : 'Se guarda junto al presupuesto')}
         {renglon(adj.factura.length > 0, `Factura${adj.factura.length ? `, ${cuantos(adj.factura.length)}` : ''}`, r ? 'Falta el papel: subilo en la orden de trabajo' : 'Todavía no hay orden de trabajo')}
+        {r && hayInforme(r) && <li><label className="interruptor"><input type="checkbox" checked={conInforme} onChange={e => { setConInforme(e.target.checked); setLista(null); }} />Incluir el informe de diagnóstico</label></li>}
         {adj.fotos.length > 0 && <li><label className="interruptor"><input type="checkbox" checked={conFotos} onChange={e => { setConFotos(e.target.checked); setLista(null); }} />Incluir {adj.fotos.length === 1 ? 'la foto' : `las ${adj.fotos.length} fotos`} del trabajo</label></li>}
       </ul>
       {!lista ? <Boton className="btn primario" alTocar={armar}><FolderOpen />Armar carpeta</Boton> : (

@@ -14,11 +14,11 @@ async function abrirPdf(f) {
 }
 
 // Fotos (y PDF, si se permite) guardados junto a una orden o un presupuesto.
-export default function Adjuntos({ id, titulo, pdf }) {
+export default function Adjuntos({ id, titulo, pdf, alCambiar }) {
   const [fotos, setFotos] = useState([]);
   const [ver, setVer] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
-  const cargar = () => leerFotos(id).then(setFotos).catch(console.error);
+  const cargar = () => leerFotos(id).then(l => { setFotos(l); alCambiar?.(l.length); }).catch(console.error);
   useEffect(() => { leerFotos(id).then(setFotos).catch(console.error); }, [id]);
   const subir = async archivos => {
     const pesado = archivos.find(a => a.type === 'application/pdf' && a.size > 700_000);

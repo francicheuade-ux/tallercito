@@ -1,9 +1,15 @@
 import { useState } from 'react';
-import { BookOpen, ChevronRight, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { Bluetooth, BookOpen, Car, ChevronRight, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { borrar, guardarDiagrama } from '../nucleo/acciones';
 import { buscar } from '../nucleo/reglas';
-import { buscarCodigos, casosDe, leerCodigo } from '../nucleo/diagnostico';
+import { buscarCodigos, casosDe, explicar, leerCodigo } from '../nucleo/diagnostico';
+import { LUGARES, cargado, nombreModelo, repetidas } from '../nucleo/modelos';
+import { sintomaDe } from '../nucleo/sintomas';
+import { vehiculoDe } from '../nucleo/proceso';
+import HojaModelo from '../ui/HojaModelo';
+import HojaLector from '../ui/HojaLector';
+import { HojaSintoma, ListaSintomas } from '../ui/Sintomas';
 import { Buscador, Cabecera, Campo, Confirmar, Hoja, Pestanas, Vacio } from '../ui/piezas';
 import Adjuntos from '../ui/Adjuntos';
 import { DetalleCodigo } from '../ui/PanelDiagnostico';
@@ -12,12 +18,12 @@ import { hacer, avisar } from '../ui/avisos';
 import { reemplazar } from '../ui/ruta';
 
 export default function Diagnostico({ vista }) {
-  const actual = ['esquemas', 'biblioteca'].includes(vista) ? vista : 'codigos';
+  const actual = ['sintomas', 'modelos', 'esquemas', 'biblioteca'].includes(vista) ? vista : 'codigos';
   return (
     <div className="angosta">
       <Cabecera titulo="Diagnóstico" />
-      <Pestanas etiqueta="Ver" valor={actual} cambiar={v => reemplazar('diagnostico', v === 'codigos' ? '' : v)} opciones={[{ id: 'codigos', titulo: 'Códigos' }, { id: 'esquemas', titulo: 'Cómo medir' }, { id: 'biblioteca', titulo: 'Mis diagramas' }]} />
-      {actual === 'codigos' ? <Codigos inicial={leerCodigo(vista)} /> : actual === 'esquemas' ? <Lista /> : <Biblioteca />}
+      <Pestanas etiqueta="Ver" valor={actual} cambiar={v => reemplazar('diagnostico', v === 'codigos' ? '' : v)} opciones={[{ id: 'codigos', titulo: 'Códigos' }, { id: 'sintomas', titulo: 'Síntomas' }, { id: 'modelos', titulo: 'Modelos' }, { id: 'esquemas', titulo: 'Cómo medir' }, { id: 'biblioteca', titulo: 'Mis diagramas' }]} />
+      {actual === 'codigos' ? <Codigos inicial={leerCodigo(vista)} /> : actual === 'sintomas' ? <Sintomas /> : actual === 'modelos' ? <Modelos /> : actual === 'esquemas' ? <Lista /> : <Biblioteca />}
     </div>
   );
 }
@@ -26,18 +32,44 @@ function Codigos({ inicial }) {
   const repairs = useDato('repairs');
   const [q, setQ] = useState(inicial);
   const [ver, setVer] = useState('');
+  const [leer, setLeer] = useState(false);
   const uno = leerCodigo(q), lista = q.trim() && !uno ? buscarCodigos(q) : [];
   const usados = [...new Set(repairs.flatMap(r => (r.fallas || []).map(f => f.codigo)))];
   const fila = k => { const n = casosDe(k.codigo, repairs).length; return <button className="fila" key={k.codigo} onClick={() => setVer(k.codigo)}><span className="codigo">{k.codigo}</span><span className="medio"><span className="t">{k.titulo}</span>{n > 0 && <span className="d">{n === 1 ? 'Lo tuviste 1 vez' : `Lo tuviste ${n} veces`}</span>}</span><ChevronRight aria-hidden /></button>; };
   return (
     <>
       <Buscador valor={q} cambiar={setQ} placeholder="Código o síntoma: P0301, lambda, turbo" />
+      {!q.trim() && <button className="btn" style={{ marginBottom: 12 }} onClick={() => setLeer(true)}><Bluetooth />Leer del auto con el adaptador</button>}
+      <HojaLector abierta={leer} cerrar={() => setLeer(false)} />
       {uno ? <section className="panel"><span className="codigo grande">{uno}</span><DetalleCodigo key={uno} codigo={uno} /></section>
         : lista.length ? <div className="lista">{lista.slice(0, 40).map(fila)}</div>
           : q.trim() ? <Vacio titulo="Nada coincide">Un código es una letra y cuatro números, como P0301.</Vacio>
             : usados.length ? <><h2 className="grupo-titulo">Los que ya tuviste en el taller</h2><div className="lista">{usados.map(c => buscarCodigos(c)[0]).map(fila)}</div></>
               : <Vacio icono={BookOpen} titulo="Escribí el código que tiró el escáner"><p>Te dice qué significa, qué mirar primero y cómo medirlo. Si lo anotás en la orden, queda guardado qué era.</p></Vacio>}
       <Hoja abierta={!!ver} cerrar={() => setVer('')} titulo={ver} ancha>{ver && <DetalleCodigo codigo={ver} />}</Hoja>
+    </>
+  );
+}
+
+function Sintomas() {
+  const [id, setId] = useState('');
+  return <><ListaSintomas elegir={setId} /><HojaSintoma key={id} inicial={id} abierta={!!id} cerrar={() => setId('')} /></>;
+}
+
+function Modelos() {
+  const modelos = useDato('modelos'), repairs = useDato('repairs'), vehicles = useDato('vehicles');
+  const [q, setQ] = useState('');
+  const [hoja, setHoja] = useState('');
+  const lista = modelos.filter(m => buscar(q, `${m.marca} ${m.modelo}`)).sort((a, b) => nombreModelo(a).localeCompare(nombreModelo(b), 'es'));
+  const comunes = repetidas(repairs, r => vehiculoDe(r, vehicles)).slice(0, 8);
+  return (
+    <>
+      {modelos.length > 0 && <div className="con-boton buscar-y-sumar"><Buscador valor={q} cambiar={setQ} placeholder="Marca o modelo" /><button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Agregar</button></div>}
+      {lista.length ? <div className="lista">{lista.map(m => <button className="fila" key={m.id} onClick={() => setHoja(m.id)}><span className="ico"><Car /></span><span className="medio"><span className="t">{nombreModelo(m)}</span><span className="d">{cargado(m)} de {LUGARES.length} ubicaciones{Object.values(m.ficha || {}).some(Boolean) ? ', con ficha técnica' : ''}</span></span><ChevronRight aria-hidden /></button>)}</div>
+        : modelos.length ? <Vacio titulo="Nada coincide con la búsqueda" />
+          : <Vacio icono={Car} titulo="Todavía no cargaste ningún modelo"><p>Anotá una vez dónde está la ficha OBD2, los fusibles o qué aceite lleva, y le queda a todo el taller.</p><button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Agregar un modelo</button></Vacio>}
+      {comunes.length > 0 && !q && <><h2 className="grupo-titulo">Lo que más se repite</h2><div className="lista">{comunes.map(c => <div className="fila" key={c.id}><span className="medio"><span className="t">{c.make} {c.model}: {sintomaDe(c.clave)?.titulo || `${c.clave} (${explicar(c.clave).titulo})`}</span>{c.soluciones.length > 0 && <span className="d">Era: {[...new Set(c.soluciones)].join('; ')}</span>}</span><span className="fin">{c.autos} autos</span></div>)}</div></>}
+      <HojaModelo key={hoja} id={hoja === 'nuevo' ? '' : hoja} abierta={!!hoja} cerrar={() => setHoja('')} />
     </>
   );
 }

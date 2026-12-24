@@ -1,3 +1,4 @@
+import { partesInforme } from './informe';
 import { plata, formatearPatente, aFecha, totalDe, numeroOrden } from './reglas';
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,3 +77,6 @@ export const imprimirOrden = (r, taller = {}) => {
 ${r.description ? `<p class="desc"><b>Trabajo a realizar</b><br>${esc(r.description)}</p>` : ''}${x ? `<p class="desc"><b>Cómo entró</b><br>${[x.nafta && `Nafta: ${x.nafta}`, x.objetos?.length && `Trae: ${x.objetos.join(', ')}`, x.golpes && `Golpes y observaciones: ${x.golpes}`].filter(Boolean).map(esc).join('<br>')}</p>` : ''}${tabla(r, true)}
 ${total ? `<div class="total"><span>Total</span><span>${plata(total)}</span></div>` : ''}${/^data:image\/png;base64,[\w+/=]+$/.test(r.firma?.img || '') ? `<img src="${r.firma.img}" alt="" style="display:block;width:240px;margin-top:28px"><div class="firma" style="margin-top:0">` : '<div class="firma">'}Firma del cliente</div>`);
 };
+
+export const imprimirInforme = (r, taller = {}) => abrir(`Diagnóstico ${numeroOrden(r)}`, `${encabezado(taller.empresas?.[0] || { nombre: taller.nombre }, 'Diagnóstico', new Date())}${datosAuto(r)}
+${partesInforme(r).map(([t, l]) => `<p class="desc"><b>${esc(t)}</b></p><ul style="margin:-10px 0 20px 20px">${l.map(x => `<li style="margin-bottom:5px">${esc(x)}</li>`).join('')}</ul>`).join('')}`);

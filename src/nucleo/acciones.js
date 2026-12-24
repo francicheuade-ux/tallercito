@@ -185,6 +185,7 @@ export const guardarGasto = guardarEn('expenses');
 export const guardarTurno = guardarEn('appointments');
 export const guardarArmado = guardarEn('jobs');
 export const guardarDiagrama = guardarEn('diagramas');
+export const guardarModelo = guardarEn('modelos');
 export const borrar = (tabla, id) => aplicar([{ borrar: `${tabla}/${id}` }]);
 
 // ── Repuestos ──

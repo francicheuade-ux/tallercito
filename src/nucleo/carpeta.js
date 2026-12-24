@@ -5,7 +5,7 @@ import { formatearPatente, plata, totalDe } from './reglas';
 const A4 = [595.28, 841.89], M = 48;
 const TINTA = rgb(0.08, 0.09, 0.12), SUAVE = rgb(0.36, 0.39, 0.44), LINEA = rgb(0.82, 0.84, 0.87);
 
-export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntosFactura = [], fotos = [] }) {
+export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntosFactura = [], fotos = [], informe = [] }) {
   const pdf = await PDFDocument.create();
   const normal = await pdf.embedFont(StandardFonts.Helvetica), fuerte = await pdf.embedFont(StandardFonts.HelveticaBold);
   const permitidos = new Set(normal.getCharacterSet());
@@ -92,6 +92,11 @@ export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntos
   };
   await adjuntar(adjuntosOC, 'la orden de compra');
   await adjuntar(adjuntosFactura, 'la factura');
+
+  if (informe.length) {
+    encabezado('Informe técnico');
+    informe.forEach(([t, l]) => { lugar(50); texto(t, { cuerpo: 12, letra: fuerte, abajo: 7 }); l.forEach(s => texto(`• ${s}`)); y -= 12; });
+  }
 
   // Dos fotos por hoja
   const alto = (A4[1] - 3 * M) / 2;

@@ -78,7 +78,7 @@ export function Hoja({ abierta, cerrar, titulo, children, ancha }) {
     if (!abierta && d.open) d.close();
   }, [abierta]);
   return (
-    <dialog ref={ref} className={`hoja ${ancha ? 'ancha' : ''}`} aria-label={titulo} onClose={cerrar} onCancel={e => { if (e.target !== ref.current) e.stopPropagation(); }}
+    <dialog ref={ref} className={`hoja ${ancha ? 'ancha' : ''}`} aria-label={titulo} onClose={e => { if (e.target === ref.current) cerrar(); }} onCancel={e => { if (e.target !== ref.current) e.stopPropagation(); }}
       onPointerDown={e => { if (e.target === ref.current) cerrar(); }}>
       {abierta && (
         <div className="hoja-cuerpo">

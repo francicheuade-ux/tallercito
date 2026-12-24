@@ -371,7 +371,7 @@ const deMarca = c => (c[0] === 'P' ? c[1] === '1' || (c[1] === '3' && /[0-3]/.te
 
 export function explicar(codigo) {
   const k = CODIGOS.get(codigo);
-  if (k) return { codigo, conocido: true, titulo: k.titulo, zona: LETRA[codigo[0]], ...QUE_MIRAR[k.grupo] };
+  if (k) return { codigo, conocido: true, titulo: k.titulo, zona: LETRA[codigo[0]], grupo: k.grupo, ...QUE_MIRAR[k.grupo] };
   const zona = codigo[0] === 'P' && /[01]/.test(codigo[1]) && ZONA[codigo[2]] ? `${LETRA.P}: ${ZONA[codigo[2]]}` : LETRA[codigo[0]];
   return { codigo, conocido: false, marca: deMarca(codigo), titulo: deMarca(codigo) ? 'Código propio de la marca' : 'Código genérico que no está en la lista', zona, m: [] };
 }

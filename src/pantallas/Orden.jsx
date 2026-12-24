@@ -67,7 +67,7 @@ export default function Orden({ id }) {
           </section>
 
           <PanelTrabajo r={r} />
-          <PanelDiagnostico r={r} />
+          <PanelDiagnostico r={r} tel={tel} />
 
           <section className="panel">
             <div className="titulo-panel"><h2>Precio</h2><button className="enlace" onClick={() => setHoja('items')}>{total ? 'Cambiar' : 'Cargar'}</button></div>

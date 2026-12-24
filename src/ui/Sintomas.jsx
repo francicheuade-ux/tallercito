@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { BookOpen, ChevronRight, ListChecks, RotateCcw, Undo2 } from 'lucide-react';
+import { BookOpen, ChevronRight, ExternalLink, ListChecks, RotateCcw, Undo2 } from 'lucide-react';
 import { actualizarOrden } from '../nucleo/acciones';
 import { SINTOMAS, andar, sintomaDe } from '../nucleo/sintomas';
+import { casosSintoma, videos } from '../nucleo/fuentes';
 import { Boton, Hoja } from './piezas';
 import { Esquema } from './Esquemas';
 
@@ -9,14 +10,14 @@ export function ListaSintomas({ elegir }) {
   return <div className="lista bordeada">{SINTOMAS.map(s => <button type="button" className="fila" key={s.id} onClick={() => elegir(s.id)}><span className="medio"><span className="t">{s.titulo}</span><span className="d">{s.de}</span></span><ChevronRight aria-hidden /></button>)}</div>;
 }
 
-export function HojaSintoma({ r, inicial = '', abierta, cerrar }) {
+export function HojaSintoma({ r, v, inicial = '', abierta, cerrar }) {
   const [id, setId] = useState(inicial);
   const salir = () => { setId(''); cerrar(); };
   const actual = id || inicial;
-  return <Hoja abierta={abierta} cerrar={salir} titulo={actual ? sintomaDe(actual).titulo : '¿Qué le pasa al auto?'} ancha>{actual ? <Preguntas key={actual} id={actual} r={r} cerrar={salir} /> : <ListaSintomas elegir={setId} />}</Hoja>;
+  return <Hoja abierta={abierta} cerrar={salir} titulo={actual ? sintomaDe(actual).titulo : '¿Qué le pasa al auto?'} ancha>{actual ? <Preguntas key={actual} id={actual} r={r} v={v} cerrar={salir} /> : <ListaSintomas elegir={setId} />}</Hoja>;
 }
 
-function Preguntas({ id, r, cerrar }) {
+function Preguntas({ id, r, v, cerrar }) {
   const [resp, setResp] = useState([]);
   const [ver, setVer] = useState(false);
   const { nodo, camino } = andar(id, resp);
@@ -43,6 +44,7 @@ function Preguntas({ id, r, cerrar }) {
           <div className="par"><button type="button" className="btn grande" onClick={() => setResp([...resp, true])}>Sí</button><button type="button" className="btn grande" onClick={() => setResp([...resp, false])}>No</button></div></div>
       )}
       {nodo.r && r && <Boton className="btn primario" alTocar={guardar} exito="Guardado en la orden" luego={cerrar}><ListChecks />{r.status === 'entregado' ? 'Guardar en la orden' : 'Guardar y pasar a tareas'}</Boton>}
+      {v && <div className="botones"><a className="btn chico" href={casosSintoma(id, sintomaDe(id).titulo, v)} target="_blank" rel="noreferrer"><ExternalLink />Casos en otros {v.model}</a>{nodo.r && <a className="btn chico" href={videos(v.make, v.model, v.year, nodo.r)} target="_blank" rel="noreferrer"><ExternalLink />Videos</a>}</div>}
       <div className="botones">
         {nodo.e && !ver && <button type="button" className="btn chico" onClick={() => setVer(true)}><BookOpen />Cómo medir</button>}
         {resp.length > 0 && <button type="button" className="btn chico" onClick={volver}><Undo2 />Volver un paso</button>}

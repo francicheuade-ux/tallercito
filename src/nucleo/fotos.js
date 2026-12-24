@@ -1,12 +1,15 @@
 // Achica la foto antes de guardarla: carga rápido y entra en la base (tope de 1 MB por registro).
-export async function achicarFoto(archivo) {
+export async function achicarFoto(archivo, lado = 1400) {
   const bmp = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
-  let lado = 1400, calidad = 0.72, data;
+  let calidad = 0.72, data;
   do {
     const k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const g = c.getContext('2d');
+    // Los diagramas suelen venir con fondo transparente: sin esto quedan negros.
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
     data = c.toDataURL('image/jpeg', calidad);
     lado *= 0.8; calidad -= 0.04;
   } while (data.length > 700_000);

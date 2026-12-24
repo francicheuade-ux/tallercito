@@ -7,6 +7,7 @@ import { buscarCodigos, casosDe, explicar, leerCodigo } from '../nucleo/diagnost
 import { LUGARES, cargado, nombreModelo, repetidas } from '../nucleo/modelos';
 import { sintomaDe } from '../nucleo/sintomas';
 import { vehiculoDe } from '../nucleo/proceso';
+import AyudaAuto from '../ui/AyudaAuto';
 import HojaModelo from '../ui/HojaModelo';
 import HojaLector from '../ui/HojaLector';
 import { HojaSintoma, ListaSintomas } from '../ui/Sintomas';
@@ -60,11 +61,15 @@ function Modelos() {
   const modelos = useDato('modelos'), repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const [q, setQ] = useState('');
   const [hoja, setHoja] = useState('');
+  const [auto, setAuto] = useState(null);
+  const autos = [...new Map(vehicles.filter(v => v.make && v.model && buscar(q, `${v.make} ${v.model} ${v.year}`)).map(v => [`${v.make} ${v.model} ${v.year || ''}`.toLowerCase().replace(/\s+/g, ' ').trim(), v])).entries()].sort(([a], [b]) => a.localeCompare(b, 'es')).slice(0, 40);
   const lista = modelos.filter(m => buscar(q, `${m.marca} ${m.modelo}`)).sort((a, b) => nombreModelo(a).localeCompare(nombreModelo(b), 'es'));
   const comunes = repetidas(repairs, r => vehiculoDe(r, vehicles)).slice(0, 8);
   return (
     <>
-      {modelos.length > 0 && <div className="con-boton buscar-y-sumar"><Buscador valor={q} cambiar={setQ} placeholder="Marca o modelo" /><button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Agregar</button></div>}
+      {(modelos.length > 0 || autos.length > 0 || q) && <div className="con-boton buscar-y-sumar"><Buscador valor={q} cambiar={setQ} placeholder="Marca o modelo" /><button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Agregar</button></div>}
+      {autos.length > 0 && <><h2 className="grupo-titulo">Autos del taller</h2><div className="lista">{autos.map(([k, v]) => <button className="fila" key={k} onClick={() => setAuto(v)}><span className="ico azul"><Car /></span><span className="medio"><span className="t">{[v.make, v.model, v.year].filter(Boolean).join(' ')}</span><span className="d">Fusibles, fallas y manual</span></span><ChevronRight aria-hidden /></button>)}</div><h2 className="grupo-titulo">Fichas del taller</h2></>}
+      <AyudaAuto v={auto} abierta={!!auto} cerrar={() => setAuto(null)} />
       {lista.length ? <div className="lista">{lista.map(m => <button className="fila" key={m.id} onClick={() => setHoja(m.id)}><span className="ico"><Car /></span><span className="medio"><span className="t">{nombreModelo(m)}</span><span className="d">{cargado(m)} de {LUGARES.length} ubicaciones{Object.values(m.ficha || {}).some(Boolean) ? ', con ficha técnica' : ''}</span></span><ChevronRight aria-hidden /></button>)}</div>
         : modelos.length ? <Vacio titulo="Nada coincide con la búsqueda" />
           : <Vacio icono={Car} titulo="Todavía no cargaste ningún modelo"><p>Anotá una vez dónde está la ficha OBD2, los fusibles o qué aceite lleva, y le queda a todo el taller.</p><button className="btn primario" onClick={() => setHoja('nuevo')}><Plus />Agregar un modelo</button></Vacio>}
@@ -119,7 +124,7 @@ function Diagrama({ d, abrir, cerrar }) {
       <p className="suave">{[autoTxt(d), d.sistema].filter(Boolean).join(', ')}</p>
       {d.notas && <p className="nota-caja">{d.notas}</p>}
       {enlaceValido(d.enlace) && <a className="btn" href={d.enlace} target="_blank" rel="noreferrer"><ExternalLink />Abrir enlace</a>}
-      <Adjuntos id={d.id} titulo="Fotos y PDF" pdf />
+      <Adjuntos id={d.id} titulo="Fotos y PDF" pdf pegar />
       <button className="btn" onClick={() => setEditar(true)}>Editar datos</button>
       <button className="enlace rojo" onClick={() => setBorrando(true)}><Trash2 />Borrar diagrama</button>
       <Confirmar abierta={borrando} cerrar={() => setBorrando(false)} titulo="¿Borrar este diagrama?" texto="Se borra para siempre." boton="Borrar" accion={() => borrar('diagramas', d.id)} exito="Diagrama borrado" luego={cerrar} />

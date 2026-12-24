@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bluetooth, BookOpen, ChevronRight, FileText, ListChecks, MapPin, MessageCircle, Plus, Printer, Search, Stethoscope, Trash2 } from 'lucide-react';
+import { Bluetooth, BookOpen, ChevronRight, FileText, Globe, ListChecks, MapPin, MessageCircle, Plus, Play, Printer, Search, Stethoscope, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden } from '../nucleo/acciones';
 import { buscarEnWeb, casosDe, diagramasPara, explicar, leerCodigo } from '../nucleo/diagnostico';
@@ -9,6 +9,8 @@ import { cargado, mismoModelo, modeloDe, repetidas, vueltas } from '../nucleo/mo
 import { sintomaDe } from '../nucleo/sintomas';
 import { hayInforme, mensajeInforme, partesInforme } from '../nucleo/informe';
 import { imprimirInforme } from '../nucleo/imprimir';
+import { fichaObd, imagenes, videos } from '../nucleo/fuentes';
+import AyudaAuto from './AyudaAuto';
 import HojaModelo from './HojaModelo';
 import HojaLector from './HojaLector';
 import { HojaSintoma } from './Sintomas';
@@ -23,7 +25,7 @@ const nombreClave = k => sintomaDe(k)?.titulo || `${k} (${explicar(k).titulo})`;
 export function PanelDiagnostico({ r, tel }) {
   const vehicles = useDato('vehicles'), diagramas = useDato('diagramas'), repairs = useDato('repairs'), modelos = useDato('modelos');
   const [hoja, setHoja] = useState('');
-  const v = vehiculoDe(r, vehicles), modelo = modeloDe(modelos, v), cerrar = () => setHoja('');
+  const v = vehiculoDe(r, vehicles), auto = v?.model ? v : r.vehicle ? { make: '', model: r.vehicle.replace(/\s(19|20)\d\d$/, ''), year: r.vehicle.match(/\s((?:19|20)\d\d)$/)?.[1] || '' } : null, obd = auto && fichaObd(auto), modelo = modeloDe(modelos, v), cerrar = () => setHoja('');
   const volvio = v ? vueltas(r, repairs, x => vehiculoDe(x, vehicles)?.id === v.id) : [];
   const mias = [...(r.fallas || []).map(f => f.codigo), ...(r.sintomas || []).map(s => s.id)];
   const comunes = v ? repetidas(repairs, x => vehiculoDe(x, vehicles)).filter(f => mismoModelo(f, v) && mias.includes(f.clave)) : [];
@@ -45,6 +47,7 @@ export function PanelDiagnostico({ r, tel }) {
   return (
     <section className="panel">
       <div className="titulo-panel"><h2>Diagnóstico</h2>{mios.length > 0 && <button className="enlace" onClick={() => ir('diagnostico', 'biblioteca')}><BookOpen />{mios.length === 1 ? '1 diagrama' : `${mios.length} diagramas`}</button>}</div>
+      {auto && <button className="ayuda-auto" onClick={() => setHoja('ayuda')}><Globe aria-hidden /><span className="medio"><b>Fusibles, fallas y manual</b><span>{modelo?.lugares?.obd?.texto || obd?.donde ? `Ficha OBD2: ${(t => t.charAt(0).toLowerCase() + t.slice(1))(modelo?.lugares?.obd?.texto || obd.donde)}` : 'Lo que ya hay sobre este modelo'}</span></span><ChevronRight aria-hidden /></button>}
       {fallas.length > 0 && <div className="lista" style={{ marginBottom: 12 }}>{fallas.map(x => <button className="fila" key={x.codigo} onClick={() => setAbierta(x.codigo)}><span className="codigo">{x.codigo}</span><span className="medio"><span className="t">{explicar(x.codigo).titulo}</span>{x.solucion && <span className="d positivo">Era: {x.solucion}</span>}</span><ChevronRight aria-hidden /></button>)}</div>}
       <form className="con-boton nueva-tarea" onSubmit={sumar}><input value={nuevo} onChange={e => setNuevo(e.target.value)} placeholder="Código del escáner, como P0301" aria-label="Código de falla" autoCapitalize="characters" autoComplete="off" spellCheck={false} enterKeyHint="done" /><button className="btn gris" aria-label="Agregar código" disabled={!nuevo.trim()}><Plus /></button></form>
       {(r.sintomas || []).length > 0 && <ul className="sintomas-lista">{r.sintomas.map(s => <li key={s.id}><span><b>{sintomaDe(s.id)?.titulo}</b>{s.resultado}</span><button className="icono-btn" onClick={() => hacer(() => actualizarOrden(r.id, { sintomas: r.sintomas.filter(x => x.id !== s.id) }), 'Quitado')} aria-label={`Quitar ${sintomaDe(s.id)?.titulo}`}><Trash2 /></button></li>)}</ul>}
@@ -56,7 +59,8 @@ export function PanelDiagnostico({ r, tel }) {
         {v && <button className="btn chico" onClick={() => setHoja('modelo')}><MapPin />{modelo && cargado(modelo) ? 'Dónde está y ficha' : 'Dónde está'}</button>}
         {hayInforme(r) && <button className="btn chico" onClick={() => setHoja('informe')}><FileText />Informe</button>}
       </div>
-      <HojaSintoma r={r} abierta={hoja === 'sintoma'} cerrar={cerrar} />
+      <AyudaAuto v={auto} abierta={hoja === 'ayuda'} cerrar={cerrar} />
+      <HojaSintoma r={r} v={auto} abierta={hoja === 'sintoma'} cerrar={cerrar} />
       <HojaLector abierta={hoja === 'leer'} cerrar={cerrar} alLeer={anotar} />
       <HojaModelo v={v} abierta={hoja === 'modelo'} cerrar={cerrar} />
       <Hoja abierta={hoja === 'informe'} cerrar={cerrar} titulo="Informe para el cliente" ancha>{hoja === 'informe' && <Informe r={r} tel={tel} />}</Hoja>
@@ -96,6 +100,8 @@ export function DetalleCodigo({ codigo, r }) {
         {r && r.status !== 'entregado' && faltan.length > 0 && <Boton className="btn chico" alTocar={() => actualizarOrden(r.id, { tareas: [...(r.tareas || []), ...faltan.map(t => ({ t, ok: false }))] })} exito="Sumado a las tareas"><ListChecks />Pasar a tareas</Boton>}
         {k.e && !ver && <button type="button" className="btn chico" onClick={() => setVer(true)}><BookOpen />Cómo medir: {ESQUEMAS.find(x => x.id === k.e).titulo.toLowerCase().replace('can', 'CAN')}</button>}
         <a className="btn chico" href={buscarEnWeb(codigo, auto, 'diagrama')} target="_blank" rel="noreferrer"><Search />Buscar en la web</a>
+        <a className="btn chico" href={videos(auto, codigo, 'solución')} target="_blank" rel="noreferrer"><Play />Videos</a>
+        {auto && <a className="btn chico" href={imagenes('diagrama eléctrico', auto, codigo)} target="_blank" rel="noreferrer"><BookOpen />Diagramas</a>}
       </div>
     </div>
   );

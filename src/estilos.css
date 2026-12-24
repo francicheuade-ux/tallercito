@@ -562,3 +562,7 @@ button.fila:hover{background:#FAFBFC}
 .precios details summary{cursor:pointer;font-weight:560;min-height:40px;display:flex;align-items:center} .precios details .formulario{padding-top:8px}
 @media(min-width:960px){.precios-cuerpo{grid-template-columns:360px minmax(0,1fr);gap:16px} .precios-cuerpo>.formulario{position:sticky;top:16px}}
 .falta-precio{font-size:13.5px;font-weight:540;color:var(--ambar)}
+
+/* Fallas conocidas y documentos */
+.falla{border-top:1px solid var(--linea)} .falla:first-child{border-top:0} .falla summary{list-style:none;cursor:pointer;border-top:0} .falla summary::-webkit-details-marker{display:none} .falla summary svg{width:20px;height:20px;flex-shrink:0;transition:transform .15s} .falla[open] summary svg{transform:rotate(90deg)}
+.falla-cuerpo{padding:0 16px 10px;display:grid;gap:6px} .nota-fuente{margin-top:8px} .busca-doc{margin-top:12px}

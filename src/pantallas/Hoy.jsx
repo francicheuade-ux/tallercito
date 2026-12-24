@@ -2,7 +2,8 @@ import { MessageCircle, Plus, Search, Sun } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden } from '../nucleo/acciones';
 import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, formatearPatente, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
-import { corriendo, mensajeService, paraLlamar } from '../nucleo/proceso';
+import { corriendo } from '../nucleo/proceso';
+import { mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { paraReclamar, trabajosOrganismo } from '../nucleo/seguimiento';
 import { Boton, Cabecera, Patente, Vacio } from '../ui/piezas';
 import { FilaAviso } from '../ui/Reclamos';
@@ -13,7 +14,8 @@ const TOPE = 5;
 export default function Hoy({ nuevo }) {
   const repairs = useDato('repairs'), budgets = useDato('budgets'), clients = useDato('clients');
   const turnos = useDato('appointments').filter(t => t.fecha === hoyISO() && t.estado === 'agendado').sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
-  const llamar = paraLlamar(useDato('vehicles'));
+  const vehicles = useDato('vehicles'), taller = useDato('config').tallerConfig;
+  const llamar = porCliente(paraLlamar({ vehicles, repairs, taller }));
   const reponer = useDato('inventory').filter(bajo);
   const viejoPrimero = (a, b) => aFecha(a.date) - aFecha(b.date);
   const de = s => repairs.filter(r => estadoDe(r).id === s).sort(viejoPrimero);
@@ -60,9 +62,9 @@ export default function Hoy({ nuevo }) {
               {reponer.slice(0, TOPE).map(p => <button className="fila" key={p.id} onClick={() => ir('producto', p.id)}><span className="medio"><span className="t">{p.name}</span>{p.supplier && <span className="d">{p.supplier}</span>}</span><span className="fin">{Number(p.quantity) > 0 ? `Quedan ${p.quantity}` : 'No queda'}</span></button>)}
             </Bloque>
             <Bloque titulo="Les toca service" n={llamar.length} ver={() => ir('agenda', 'llamar')}>
-              {llamar.slice(0, TOPE).map(v => { const t = clients.find(c => c.id === v.clientId)?.phone; return (
-                <div className="fila" key={v.id}><span className="medio"><span className="t">{descripcionVehiculo(v)}</span><span className="d">{[v.clientName, v.proximo.que, fechaCorta(v.proximo.fecha)].filter(Boolean).join(', ')}</span></span>
-                  {telefonoWhatsApp(t) && <a className="btn chico" href={mensajeWhatsApp(t, mensajeService(v))} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}</div>); })}
+              {llamar.slice(0, TOPE).map(autos => { const [v] = autos, t = clients.find(c => c.id === v.clientId)?.phone; return (
+                <div className="fila" key={v.id}><span className="medio"><span className="t">{autos.length > 1 ? `${v.clientName || 'Cliente'}: ${autos.length} autos` : descripcionVehiculo(v)}</span><span className="d recorte-2">{autos.length > 1 ? autos.map(descripcionVehiculo).join(', ') : [v.clientName, v.proximo.motivo || `${v.proximo.que}, ${fechaCorta(v.proximo.fecha)}`].filter(Boolean).join(', ')}</span></span>
+                  {telefonoWhatsApp(t) && <a className="btn chico" href={mensajeWhatsApp(t, mensajeServices(autos))} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}</div>); })}
             </Bloque>
           </div>
         </div>

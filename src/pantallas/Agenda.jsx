@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Plus, Trash2, BellRing, Car } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { guardarTurno, borrar, guardarVehiculo } from '../nucleo/acciones';
-import { buscar, descripcionVehiculo, fechaCorta, fechaLarga, formatearPatente, hoyISO, mensajeWhatsApp, normalizarPatente, telefonoWhatsApp, aFecha } from '../nucleo/reglas';
-import { diaCorto, lunesDe, mensajeService, paraLlamar, sumarDias } from '../nucleo/proceso';
+import { guardarTurno, borrar, guardarTaller, guardarVehiculo, marcarAvisados } from '../nucleo/acciones';
+import { buscar, num, descripcionVehiculo, fechaCorta, fechaLarga, formatearPatente, hoyISO, mensajeWhatsApp, normalizarPatente, telefonoWhatsApp, aFecha } from '../nucleo/reglas';
+import { diaCorto, lunesDe, sumarDias } from '../nucleo/proceso';
+import { intervalo, mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { Boton, Cabecera, Campo, Estado, Hoja, Patente, Pestanas, Vacio } from '../ui/piezas';
 import { hacer, avisar } from '../ui/avisos';
 import { ir, reemplazar, useCompu } from '../ui/ruta';
@@ -16,7 +17,7 @@ export default function Agenda({ vista }) {
   const [dia, setDia] = useState(hoyISO());
   const [turno, setTurno] = useState(vista === 'nuevo' ? {} : null);
   const compu = useCompu();
-  const llamar = paraLlamar(vehicles);
+  const llamar = paraLlamar({ vehicles, repairs: useDato('repairs'), taller: useDato('config').tallerConfig });
   const lunes = lunesDe(dia), semana = [0, 1, 2, 3, 4, 5].map(n => sumarDias(lunes, n));
   if (aFecha(dia).getDay() === 0) semana.push(dia);
   const del = d => turnos.filter(t => t.fecha === d).sort(orden);
@@ -58,22 +59,37 @@ export default function Agenda({ vista }) {
 
 function Llamar({ lista, darTurno }) {
   const clients = useDato('clients');
-  if (!lista.length) return <Vacio icono={BellRing} titulo="Nadie para llamar por ahora">Al entregar un auto podés dejar anotado cuándo le toca el próximo service. Quince días antes aparece acá.</Vacio>;
   return (
-    <div className="lista">{lista.map(v => {
-      const tel = clients.find(c => c.id === v.clientId)?.phone;
-      const listo = () => guardarVehiculo({ id: v.id, proximo: null, avisado: hoyISO() });
-      return (
-        <div className="fila llamar" key={v.id}>
-          <span className="medio"><span className="t">{descripcionVehiculo(v)} <Patente p={v.plate} /></span><span className="d">{[v.clientName, v.proximo.que, `${v.proximo.fecha < hoyISO() ? 'le tocaba' : 'le toca'} el ${fechaCorta(v.proximo.fecha)}`].filter(Boolean).join(', ')}</span></span>
-          <span className="botones">
-            {telefonoWhatsApp(tel) && <a className="btn chico" href={mensajeWhatsApp(tel, mensajeService(v))} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}
-            <button className="btn chico" onClick={() => darTurno(v)}>Dar turno</button>
-            <Boton className="btn chico" alTocar={listo} exito="Listo, no aparece más">Ya está</Boton>
-          </span>
-        </div>);
-    })}</div>
+    <div className="pila">
+      {!lista.length ? <Vacio icono={BellRing} titulo="Nadie para llamar por ahora">Se calcula solo con los services que hiciste: fecha y kilómetros. Quince días antes aparece acá.</Vacio> : porCliente(lista).map(autos => {
+        const tel = clients.find(c => c.id === autos[0].clientId)?.phone, puede = telefonoWhatsApp(tel);
+        return (
+          <section className="panel" key={autos[0].id}>
+            <div className="titulo-panel"><h2>{autos[0].clientName || 'Sin cliente'}</h2></div>
+            <div className="lista">{autos.map(v => (
+              <div className="fila llamar" key={v.id}><span className="medio"><span className="t">{descripcionVehiculo(v)} <Patente p={v.plate} /></span><span className="d">{[v.proximo.que, v.interno && `interno ${v.interno}`, v.proximo.motivo || `${v.proximo.fecha < hoyISO() ? 'le tocaba' : 'le toca'} el ${fechaCorta(v.proximo.fecha)}`].filter(Boolean).join(', ')}</span></span>
+                <button className="btn chico" onClick={() => darTurno(v)}>Dar turno</button></div>))}</div>
+            <div className="botones pie-panel">
+              {puede ? <a className="btn chico primario" href={mensajeWhatsApp(tel, mensajeServices(autos))} target="_blank" rel="noreferrer"><MessageCircle />Avisar por WhatsApp</a> : <span className="suave chica">No tiene teléfono cargado.</span>}
+              <Boton className="btn chico" alTocar={() => marcarAvisados(autos.map(v => v.id))} exito="Anotado. No aparece por tres meses">Ya le avisé</Boton>
+            </div>
+          </section>);
+      })}
+      <CadaCuanto />
+    </div>
   );
+}
+
+function CadaCuanto() {
+  const t = useDato('config').tallerConfig || {}, cada = intervalo(t);
+  const [f, setF] = useState(null);
+  if (!f) return <p className="suave chica">El service se calcula cada {cada.km.toLocaleString('es-AR')} km o {cada.meses === 12 ? '1 año' : cada.meses === 1 ? '1 mes' : `${cada.meses} meses`}, lo que llegue primero. <button className="enlace" onClick={() => setF({ km: String(cada.km), meses: String(cada.meses) })}>Cambiar</button></p>;
+  const enviar = async e => {
+    e.preventDefault();
+    if (num(f.km) < 1000 || num(f.meses) < 1) { avisar('Poné al menos 1.000 km y 1 mes', 'error'); return; }
+    if (await hacer(() => guardarTaller({ ...t, service: { km: num(f.km), meses: Math.round(num(f.meses)) } }), 'Guardado')) setF(null);
+  };
+  return <form className="panel formulario" onSubmit={enviar}><div className="par"><Campo etiqueta="Cada cuántos kilómetros"><input inputMode="numeric" value={f.km} onChange={e => setF({ ...f, km: e.target.value })} /></Campo><Campo etiqueta="Cada cuántos meses"><input inputMode="numeric" value={f.meses} onChange={e => setF({ ...f, meses: e.target.value })} /></Campo></div><button className="btn primario">Guardar</button></form>;
 }
 
 function FormTurno({ t, cerrar }) {
@@ -91,7 +107,7 @@ function FormTurno({ t, cerrar }) {
     if (!f.vehicle.trim() && !normalizarPatente(f.plate) && !f.clientName.trim()) { avisar('Poné de quién es el turno o qué auto', 'error'); return; }
     const r = await hacer(async () => {
       await guardarTurno(datos());
-      if (t.vehicleId) await guardarVehiculo({ id: t.vehicleId, proximo: null });
+      if (t.vehicleId) await guardarVehiculo({ id: t.vehicleId, proximo: null, avisado: hoyISO() });
     }, 'Turno guardado');
     if (r) cerrar();
   };

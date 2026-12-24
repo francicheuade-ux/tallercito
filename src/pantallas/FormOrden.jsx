@@ -6,12 +6,13 @@ import { normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, 
 import { Cabecera, Campo, Plata, Patente, Pestanas, Vacio } from '../ui/piezas';
 import EditorItems from '../ui/EditorItems';
 import { ElegirArmado } from '../ui/Armados';
+import { baseDe } from '../nucleo/trabajos';
 import { hallazgos, textoHallazgo } from '../nucleo/proceso';
 import { escanear, hacer, avisar } from '../ui/avisos';
 import { reemplazar, useCompu } from '../ui/ruta';
 import { verPresupuesto } from '../nucleo/imprimir';
 
-const FRECUENTES = ['Service', 'Frenos', 'Embrague', 'Tren delantero', 'Electricidad', 'Batería', 'Correa de distribución', 'Diagnóstico'];
+const FRECUENTES = ['Electricidad', 'Ruido', 'Pérdida', 'Diagnóstico'];
 
 // desde: una patente, un turno (t:id) o una orden con cosas para presupuestar (o:id).
 export default function FormOrden({ tipo, id, patente: desde = '' }) {
@@ -30,6 +31,10 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
     return { plate: o.plate || formatearPatente(patente), vehicle: o.vehicle || '', km: o.km || '', interno: o.interno || '', dependencia: o.dependencia || '', clientId: o.clientId || '', clientName: o.clientName || '',
       description: o.description || '', notes: o.notes || '', items, laborCost: o.laborCost || '', empresaId: o.empresaId || empresas[0]?.id || '1', showDetail: o.showDetail !== false };
   });
+  const jobs = useDato('jobs');
+  // Trabajos armados que se sumaron. Si después se borra su texto, dejan de contar.
+  const [armados, setArmados] = useState(() => (original?.trabajos || []).map(x => ({ id: x, description: (jobs.find(j => j.id === x) || jobs.find(j => j.base === x) || baseDe(x))?.description })));
+  const vigentes = armados.filter(a => a.description && f.description.includes(a.description));
   const [auto, setAuto] = useState({ make: '', model: '', year: '' });
   const [nuevo, setNuevo] = useState(() => (turno && !turno.clientId && turno.clientName ? { name: turno.clientName, phone: turno.phone || '', tipo: 'particular' } : null)); // cliente nuevo
   const [qCliente, setQCliente] = useState('');
@@ -52,6 +57,8 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const organismo = nuevo ? nuevo.tipo === 'organismo' : esOrganismo(cliente || { name: f.clientName });
   const interno = f.interno || vehiculo?.interno || '', dependencia = f.dependencia || vehiculo?.dependencia || '';
   const total = totalItems(f.items.map(i => ({ qty: num(i.qty), cost: num(i.cost) }))) + num(f.laborCost);
+
+  const sinPrecio = conPrecio ? f.items.filter(i => i.name?.trim() && !num(i.cost)).length : 0;
 
   if (id && !original) return <Vacio titulo="No encontramos lo que buscás" />;
 
@@ -80,7 +87,9 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
         if (!original || normalizarPatente(original.plate) !== placa) vehicleId = await guardarVehiculo({ ...(auto.make || auto.model ? auto : { make: f.vehicle }), plate: formatearPatente(f.plate), clientId: c?.id || '', clientName: c?.name || f.clientName, ...datosAuto });
       }
       const datos = { plate: formatearPatente(f.plate), vehicle, vehicleId, ...datosAuto, km: f.km || vehiculo?.km || '', clientId: c?.id || '', clientName: c?.name || f.clientName, clientPhone: c?.phone || original?.clientPhone || '',
-        description: f.description.trim(), notes: f.notes.trim(), partsUsed: itemsLimpios(f.items), laborCost: num(f.laborCost) };
+        description: f.description.trim(), notes: f.notes.trim(), partsUsed: itemsLimpios(f.items), laborCost: num(f.laborCost), trabajos: vigentes.map(a => a.id) };
+      const suyas = original?.tareas || [], tareas = [...new Set(vigentes.flatMap(a => a.tareas || []))].filter(t => !suyas.some(x => x.t === t)).map(t => ({ t, ok: false }));
+      if (esOrden && tareas.length) datos.tareas = [...suyas, ...tareas];
       if (esOrden) { if (original) { await actualizarOrden(id, datos); return ['orden', id]; } const nueva = await crearOrden({ ...datos, ...(turno?.mecanico ? { mecanico: turno.mecanico } : {}) }); if (turno) await guardarTurno({ id: turno.id, estado: 'llego', repairId: nueva }); return ['orden', nueva]; }
       const p = { ...datos, empresaId: f.empresaId, showDetail: f.showDetail, extras: [] };
       if (original) {
@@ -160,7 +169,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
         <section className="panel formulario">
           <Campo etiqueta={esOrden ? '¿Qué hay que hacer?' : '¿Qué incluye?'} error={err.description}><textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Patina el embrague en cuarta y quinta" /></Campo>
           {!f.description && <div className="opciones">{FRECUENTES.map(x => <button type="button" key={x} onClick={() => set({ description: x })}>{x}</button>)}</div>}
-          <ElegirArmado alElegir={a => { setConPrecio(true); set({ items: juntar(f.items, a.items), laborCost: num(f.laborCost) + a.laborCost, description: f.description.includes(a.description) ? f.description : [f.description.trim(), a.description].filter(Boolean).join('\n') }); }} />
+          <ElegirArmado vehiculo={vehiculo || auto} puestos={vigentes.map(a => a.id)} alElegir={a => { setConPrecio(true); setArmados(l => [...l.filter(x => x.id !== a.id), a]); set({ items: juntar(f.items, a.items), laborCost: num(f.laborCost) + a.laborCost, description: f.description.includes(a.description) ? f.description : [f.description.trim(), a.description].filter(Boolean).join('\n') }); }} />
           {!conPrecio && <button type="button" className="btn gris" onClick={() => setConPrecio(true)}><Plus />Repuestos y precio</button>}
           {conPrecio && (
             <>
@@ -182,7 +191,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
         )}
 
         <div className="guardar">
-          <div>{conPrecio ? <><span className="suave chica">Total</span><b>{plata(total)}</b></> : <span className="suave chica">El precio lo cargás cuando lo sepas</span>}</div>
+          <div>{conPrecio ? <><span className="suave chica">Total</span><b>{plata(total)}</b>{sinPrecio > 0 && <span className="falta-precio">{sinPrecio === 1 ? 'Falta 1 precio' : `Faltan ${sinPrecio} precios`}</span>}</> : <span className="suave chica">El precio lo cargás cuando lo sepas</span>}</div>
           <button className="btn primario" disabled={ocupado}>{ocupado ? 'Guardando…' : original ? 'Guardar' : esOrden ? 'Abrir orden' : 'Guardar'}</button>
         </div>
       </div>

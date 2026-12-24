@@ -46,7 +46,7 @@ const tabla = (x, conPrecio) => {
   if (!items.length && !mano) return '';
   const fila = (n, q, p, t) => `<tr><td>${esc(n)}</td><td class="n">${esc(q)}</td>${conPrecio ? `<td class="n">${p}</td><td class="n">${t}</td>` : ''}</tr>`;
   return `<table><thead><tr><th>Detalle</th><th class="n">Cant.</th>${conPrecio ? '<th class="n">Precio</th><th class="n">Importe</th>' : ''}</tr></thead><tbody>
-${items.map(it => fila(it.name, it.qty, plata(it.cost), plata((Number(it.cost) || 0) * (Number(it.qty) || 0)))).join('')}${mano ? fila('Mano de obra', '', '', plata(mano)) : ''}</tbody></table>`;
+${items.map(it => fila(it.name, it.qty, ...(Number(it.cost) ? [plata(it.cost), plata(it.cost * (Number(it.qty) || 0))] : ['', '']))).join('')}${mano ? fila('Mano de obra', '', '', plata(mano)) : ''}</tbody></table>`;
 };
 
 const abrir = (titulo, cuerpo) => abrirHoja(titulo, ESTILO, cuerpo);

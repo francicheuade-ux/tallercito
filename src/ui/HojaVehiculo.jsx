@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useDato } from '../nucleo/almacen';
 import { guardarVehiculo } from '../nucleo/acciones';
-import { aFecha, descripcionVehiculo, estadoDe, fechaCorta, formatearPatente, normalizarPatente, plata, totalACobrar } from '../nucleo/reglas';
+import { aFecha, descripcionVehiculo, estadoDe, fechaCorta, formatearPatente, hoyISO, normalizarPatente, plata, totalACobrar } from '../nucleo/reglas';
 import { Hoja, Campo } from './piezas';
 import { hacer, avisar } from './avisos';
 import { ir } from './ruta';
+import { intervalo, proximoService } from '../nucleo/service';
 import { hallazgos, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
 
 const kmTxt = km => { const n = Number(String(km).replace(/\D/g, '')); return n ? `${n.toLocaleString('es-AR')} km` : ''; };
@@ -16,15 +17,17 @@ export default function HojaVehiculo({ v, abierta, cerrar }) {
 // De un auto conocido importa primero qué se le hizo; los datos se cambian aparte.
 function Cuerpo({ v, cerrar }) {
   const repairs = useDato('repairs'), vehicles = useDato('vehicles');
+  const taller = useDato('config').tallerConfig;
   const [editar, setEditar] = useState(!v.id);
   if (editar) return <Form v={v} cerrar={cerrar} />;
   const hechas = repairs.filter(r => vehiculoDe(r, vehicles)?.id === v.id).sort((a, b) => aFecha(b.date) - aFecha(a.date));
+  const toca = v.proximo?.fecha ? v.proximo : proximoService(v, hechas, intervalo(taller));
   const pendientes = hechas[0] ? hallazgos(hechas[0]) : [];
   const abrir = (...ruta) => { cerrar(); ir(...ruta); };
   return (
     <div className="formulario">
       <p className="suave">{[formatearPatente(v.plate), v.clientName, v.km && kmTxt(v.km), v.interno && `interno ${v.interno}`].filter(Boolean).join(', ')}</p>
-      {v.proximo?.fecha && <div className="alerta">{v.proximo.que || 'Service'}: le toca el {fechaCorta(v.proximo.fecha)} de {v.proximo.fecha.slice(0, 4)}.</div>}
+      {toca && <div className={toca.fecha <= hoyISO() ? 'alerta' : 'alerta calma'}>{toca.que || 'Service'}: {toca.fecha <= hoyISO() ? 'le tocaba' : 'le toca'} el {fechaCorta(toca.fecha)} de {toca.fecha.slice(0, 4)}{toca.km ? ` o a los ${kmTxt(toca.km)}` : ''}.</div>}
       {pendientes.length > 0 && <div><h3 className="grupo-titulo">Se le encontró en la última visita</h3><p>{pendientes.map(textoHallazgo).join('. ')}</p></div>}
       <div><h3 className="grupo-titulo">Historial</h3>
         {hechas.length ? <div className="lista">{hechas.map(r => <button type="button" className="fila" key={r.id} onClick={() => abrir('orden', r.id)}><span className="medio"><span className="t">{r.description || 'Sin detalle'}</span><span className="d">{[`${fechaCorta(r.date)} de ${aFecha(r.date).getFullYear()}`, r.km && kmTxt(r.km), estadoDe(r).paso].filter(Boolean).join(', ')}</span></span><span className="fin">{plata(totalACobrar(r))}</span></button>)}</div> : <p className="suave">Todavía no tiene trabajos.</p>}</div>

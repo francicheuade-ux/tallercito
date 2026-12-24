@@ -1,5 +1,5 @@
 // El recorrido del auto por el taller: turno, recepción, control, tareas, horas y próximo service.
-import { aFecha, diaISO, hoyISO, mesDe, normalizarPatente, num, totalACobrar, totalExtras, plata, formatearPatente } from './reglas';
+import { aFecha, diaISO, esOrganismo, mesDe, normalizarPatente, num, totalACobrar, totalExtras, plata, formatearPatente } from './reglas';
 
 export const NAFTA = ['Reserva', '1/4', '1/2', '3/4', 'Lleno'];
 export const OBJETOS = ['Auxilio', 'Crique', 'Llave de ruedas', 'Matafuego', 'Balizas', 'Estéreo', 'Cédula', 'Llave de repuesto'];
@@ -34,8 +34,7 @@ export const mensajeControl = r => {
 };
 
 // ── Próximo service ──
-export const paraLlamar = vehicles => vehicles.filter(v => v.proximo?.fecha && v.proximo.fecha <= sumarDias(hoyISO(), 15)).sort((a, b) => a.proximo.fecha.localeCompare(b.proximo.fecha));
-export const mensajeService = v => `Hola ${(v.clientName || '').split(' ')[0]}, a tu ${[v.make, v.model].filter(Boolean).join(' ') || 'auto'}${v.plate ? ` (${formatearPatente(v.plate)})` : ''} ya le toca ${v.proximo.que ? v.proximo.que.charAt(0).toLowerCase() + v.proximo.que.slice(1) : 'el service'}. ¿Querés que te demos un turno?`;
+export const mensajeService = v => `Hola${esOrganismo({ name: v.clientName }) ? '' : ` ${(v.clientName || '').split(' ')[0]}`}, a tu ${[v.make, v.model].filter(Boolean).join(' ') || 'auto'}${v.plate ? ` (${formatearPatente(v.plate)})` : ''} ya le toca ${v.proximo.que && v.proximo.que !== 'Service' ? v.proximo.que.charAt(0).toLowerCase() + v.proximo.que.slice(1) : 'el service'}. ¿Querés que te demos un turno?`;
 export const vehiculoDe = (r, vehicles) => vehicles.find(v => v.id === r.vehicleId) || (r.plate && vehicles.find(v => normalizarPatente(v.plate) === normalizarPatente(r.plate))) || null;
 
 // ── Reposición ──

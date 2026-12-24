@@ -4,6 +4,8 @@ import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, entregar } from '../nucleo/acciones';
 import { CONTROLES, NAFTA, OBJETOS, RESULTADOS, corriendo, hallazgos, horasTxt, mensajeControl, minutosDe, sumarMeses, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
 import { fechaCorta, hoyISO, mensajeWhatsApp, plata, saldoDe, telefonoWhatsApp } from '../nucleo/reglas';
+import { esService } from '../nucleo/trabajos';
+import { intervalo } from '../nucleo/service';
 import { Boton, Campo, Estado, Hoja } from './piezas';
 import { avisar, hacer } from './avisos';
 import { ir } from './ruta';
@@ -144,16 +146,17 @@ export function HojaEntrega({ r, ...p }) {
 }
 function FormEntrega({ r, cerrar }) {
   const v = vehiculoDe(r, useDato('vehicles'));
-  const service = /service|aceite|filtro/i.test(r.description || '');
-  const [meses, setMeses] = useState(service ? 6 : 0);
+  const service = esService(r), cada = intervalo(useDato('config').tallerConfig);
+  const [meses, setMeses] = useState(0);
   const [que, setQue] = useState('Service');
   const pendientes = (r.tareas || []).filter(t => !t.ok).length, saldo = saldoDe(r);
   const fecha = meses ? sumarMeses(hoyISO(), meses) : '';
   return (
-    <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => entregar(r.id, v && fecha ? { vehicleId: v.id, proximo: { fecha, que: que.trim() || 'Service' } } : null), 'Auto entregado')) cerrar(); }}>
+    <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => entregar(r.id, v && fecha ? { vehicleId: v.id, proximo: { fecha, que: que.trim() || 'Service' } } : v && service ? { vehicleId: v.id, proximo: null, avisado: '' } : null), 'Auto entregado')) cerrar(); }}>
       {pendientes > 0 && <div className="alerta">{pendientes === 1 ? 'Queda una tarea sin tildar' : `Quedan ${pendientes} tareas sin tildar`}.</div>}
       {saldo > 0 && <div className="alerta">Se va debiendo {plata(saldo)}.</div>}
-      {v && <><div className="campo"><span className="etiqueta">Avisarme para el próximo service</span><div className="opciones" role="group" aria-label="Próximo service">{[[0, 'No'], [3, '3 meses'], [6, '6 meses'], [12, '1 año']].map(([n, t]) => <button type="button" key={n} aria-pressed={meses === n} onClick={() => setMeses(n)}>{t}</button>)}</div></div>
+      {v && <><div className="campo"><span className="etiqueta">Avisarme para el próximo service</span><div className="opciones" role="group" aria-label="Próximo service">{[[0, service ? 'Automático' : 'No'], [3, '3 meses'], [6, '6 meses'], [12, '1 año']].map(([n, t]) => <button type="button" key={n} aria-pressed={meses === n} onClick={() => setMeses(n)}>{t}</button>)}</div></div>
+        {!meses && service && <p className="suave chica">Aparece en la agenda a los {cada.km.toLocaleString('es-AR')} km o {cada.meses === 12 ? 'al año' : `a los ${cada.meses} meses`}, lo que llegue primero.</p>}
         {meses > 0 && <Campo etiqueta="Qué le toca" ayuda={`Te lo recuerda la agenda antes del ${fechaCorta(fecha)} de ${fecha.slice(0, 4)}`}><input value={que} onChange={e => setQue(e.target.value)} /></Campo>}</>}
       <button className="btn primario">Entregar auto</button>
     </form>

@@ -550,3 +550,15 @@ button.fila:hover{background:#FAFBFC}
 .et-lista{max-height:38dvh;overflow:auto}
 
 @container lista (min-width:820px){.hoy{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cifras.cuatro{grid-template-columns:repeat(4,1fr)}}
+
+/* Trabajos armados y precios */
+.armados button{display:grid;align-content:center;justify-items:start;text-align:left;line-height:1.2} .armados small{font-size:13px;font-weight:480;color:var(--suave)}
+.nota-panel{margin:-4px 0 10px} .pie-panel{margin-top:12px;align-items:center} .alerta.calma{background:var(--hundido);color:var(--tinta)}
+.precios-cuerpo{display:grid;gap:12px;align-items:start} .alerta.hecho{align-items:center;justify-content:space-between;margin-bottom:12px;background:var(--verde-fondo);color:var(--verde)} .alerta.hecho .btn{flex-shrink:0;color:var(--tinta)}
+.cambio{padding:0} .cambio>.medio{padding:10px 16px} .cambio label{display:flex;gap:12px;align-items:center;width:100%;min-width:0;padding:10px 16px;cursor:pointer} .cambio input{width:20px;height:20px;flex-shrink:0;accent-color:var(--azul)}
+.cambio .d{display:flex;flex-wrap:wrap;gap:2px 16px} .cambio .paso b{color:var(--tinta);font-weight:600} .cambio.fuera .medio{opacity:.5}
+.con-quitar{display:flex;align-items:center;border-top:1px solid var(--linea)} .con-quitar:first-child{border-top:0} .con-quitar .cambio{flex:1;min-width:0;border-top:0} .con-quitar .icono-btn{flex-shrink:0;margin-right:8px}
+.falta{border-top:1px solid var(--linea)} .falta:first-child{border-top:0} .falta>.fila{border-top:0} .falta>.fila>svg{width:20px;height:20px} .falta-cuerpo{padding:0 16px 14px}
+.precios details summary{cursor:pointer;font-weight:560;min-height:40px;display:flex;align-items:center} .precios details .formulario{padding-top:8px}
+@media(min-width:960px){.precios-cuerpo{grid-template-columns:360px minmax(0,1fr);gap:16px} .precios-cuerpo>.formulario{position:sticky;top:16px}}
+.falta-precio{font-size:13.5px;font-weight:540;color:var(--ambar)}

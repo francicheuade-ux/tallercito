@@ -1,5 +1,6 @@
 // Todo lo que cambia datos pasa por acá. Cada acción arma su lista de cambios y se aplica junta.
 import { leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
+import { baseDe } from './trabajos';
 import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num } from './reglas';
 
 const quien = () => leer().sesion?.name || '';
@@ -69,10 +70,11 @@ export async function actualizarOrden(id, cambios) {
 }
 
 export async function entregar(id, recordar) {
+  const { vehicleId, ...delAuto } = recordar || {};
   const r = buscarEn('repairs', id), ahora = new Date().toISOString();
   await aplicar([
     { update: `repairs/${id}`, datos: { status: 'entregado', entregadoEn: AHORA, updatedBy: quien(), ...((r.tiempos || []).some(t => !t.hasta) ? { tiempos: r.tiempos.map(t => (t.hasta ? t : { ...t, hasta: ahora })) } : {}) } },
-    ...(recordar ? [{ update: `vehicles/${recordar.vehicleId}`, datos: { proximo: recordar.proximo } }] : []),
+    ...(vehicleId ? [{ update: `vehicles/${vehicleId}`, datos: delAuto }] : []),
   ]);
 }
 
@@ -149,13 +151,15 @@ export const quitarOC = id => aplicar([{ update: `budgets/${id}`, datos: { oc: n
 
 export function duplicarPresupuesto(b) {
   const copia = {};
-  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
+  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail', 'trabajos'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
   return crearPresupuesto(copia);
 }
 
 export async function pasarATaller(b) {
   const extras = (b.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }));
+  const tareas = [...new Set((b.trabajos || []).flatMap(t => buscarEn('jobs', t)?.tareas || leer().jobs.find(j => j.base === t)?.tareas || baseDe(t)?.tareas || []))];
   return crearOrden({
+    ...(b.trabajos?.length ? { trabajos: b.trabajos } : {}), ...(tareas.length ? { tareas: tareas.map(t => ({ t, ok: false })) } : {}),
     plate: b.plate || '', vehicle: b.vehicle || '', km: b.km || '', clientId: b.clientId || '', clientName: b.clientName || '', clientPhone: b.clientPhone || '',
     vehicleId: b.vehicleId || '', interno: b.interno || '', dependencia: b.dependencia || '', description: b.description || '', notes: b.notes || '',
     partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0,
@@ -179,6 +183,7 @@ export async function guardarCliente({ id, ...datos }) {
   return id;
 }
 export const guardarVehiculo = guardarEn('vehicles');
+export const marcarAvisados = ids => aplicar(ids.map(id => ({ update: `vehicles/${id}`, datos: { proximo: null, avisado: hoyISO() } })));
 export const guardarProveedor = guardarEn('suppliers');
 export const guardarCategoria = guardarEn('categories');
 export const guardarGasto = guardarEn('expenses');
@@ -207,6 +212,14 @@ export async function asegurarEtiquetas(ids) {
     usados.add(etiqueta);
     return { update: `inventory/${p.id}`, datos: { etiqueta } };
   }));
+}
+// Cambia muchos precios y devuelve cómo estaban, para poder deshacer. La base acepta hasta 500 cambios por vez.
+export async function cambiarPrecios(cambios) {
+  const campos = ['cost', 'salePrice', 'laborCost', 'codigoLista', 'supplier'];
+  const antes = cambios.map(c => ({ tabla: c.tabla || 'inventory', id: c.id, ...Object.fromEntries(campos.filter(k => c[k] !== undefined).map(k => [k, buscarEn(c.tabla || 'inventory', c.id)?.[k] ?? (['codigoLista', 'supplier'].includes(k) ? '' : 0)])) }));
+  const ops = cambios.map(c => ({ update: `${c.tabla || 'inventory'}/${c.id}`, datos: Object.fromEntries(campos.filter(k => c[k] !== undefined).map(k => [k, c[k]])) }));
+  for (let i = 0; i < ops.length; i += 400) await aplicar(ops.slice(i, i + 400));
+  return antes;
 }
 export const ajustarStock = (id, delta, motivo) => aplicar(moverStock(id, delta, motivo));
 export const ajustarVarios = (cambios, motivo) => aplicar(cambios.flatMap(c => moverStock(c.id, c.delta, motivo)));

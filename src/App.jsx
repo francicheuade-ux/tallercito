@@ -20,6 +20,7 @@ const cargas = {
   clientes: () => import('./pantallas/Clientes'),
   cliente: () => import('./pantallas/Cliente'),
   stock: () => import('./pantallas/Stock'),
+  precios: () => import('./pantallas/Precios'),
   producto: () => import('./pantallas/Producto'),
   compras: () => import('./pantallas/Compras'),
   compra: () => import('./pantallas/Compra'),
@@ -67,7 +68,7 @@ function Marco() {
   const [contexto, setContexto] = useState(null);
   const { compu, alLado } = ruta;
   const detras = partir(ruta.detras);
-  const seccion = alLado ? detras.pantalla : LISTA_DE[ruta.pantalla] || ruta.pantalla;
+  const seccion = ruta.pantalla === 'precios' ? 'stock' : alLado ? (detras.pantalla === 'precios' ? 'stock' : detras.pantalla) : LISTA_DE[ruta.pantalla] || ruta.pantalla;
   const marca = id => (seccion === id ? 'page' : undefined);
   const cerrar = () => setHoja(null);
   const elegir = (...r) => { cerrar(); ir(...r); };
@@ -180,6 +181,7 @@ function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
     case 'clientes': return <P.clientes />;
     case 'cliente': return <P.cliente key={id} id={id} />;
     case 'stock': return <P.stock />;
+    case 'precios': return <P.precios />;
     case 'producto': return <P.producto key={id} id={id} />;
     case 'compras': return <P.compras />;
     case 'compra': return <P.compra key={id} id={id} />;

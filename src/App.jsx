@@ -1,14 +1,16 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
-import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, X } from 'lucide-react';
+import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, X, Sun, Stethoscope } from 'lucide-react';
 import { useDato, useListo, salir } from './nucleo/almacen';
 import { esAdmin, bajo } from './nucleo/reglas';
 import { Avisos, Hoja } from './ui/piezas';
 import { useRuta, ir, partir, cerrarDetalle, LISTA_DE } from './ui/ruta';
 import Ingreso from './pantallas/Ingreso';
-import Taller from './pantallas/Taller';
+import Hoy from './pantallas/Hoy';
 
 // Cada pantalla se baja aparte; apenas la app queda libre se adelantan todas.
 const cargas = {
+  taller: () => import('./pantallas/Taller'),
+  diagnostico: () => import('./pantallas/Diagnostico'),
   orden: () => import('./pantallas/Orden'),
   formOrden: () => import('./pantallas/FormOrden'),
   presupuestos: () => import('./pantallas/Presupuestos'),
@@ -41,8 +43,8 @@ function Puerta() {
 }
 
 const MENU = [
-  ['taller', 'Taller', Wrench], ['agenda', 'Agenda', CalendarDays], ['presupuestos', 'Presupuestos', FileText], ['oc', 'Órdenes de compra', ClipboardCheck],
-  ['plata', 'Plata', Wallet],  ['clientes', 'Clientes', Users], ['stock', 'Stock', Package], ['compras', 'Compras', Truck], ['ajustes', 'Ajustes', Settings],
+  ['hoy', 'Hoy', Sun], ['taller', 'Taller', Wrench], ['agenda', 'Agenda', CalendarDays], ['presupuestos', 'Presupuestos', FileText], ['oc', 'Municipalidad', ClipboardCheck],
+  ['plata', 'Plata', Wallet],  ['clientes', 'Clientes', Users], ['stock', 'Stock', Package], ['compras', 'Compras', Truck], ['diagnostico', 'Diagnóstico', Stethoscope], ['ajustes', 'Ajustes', Settings],
 ];
 
 function useSenal() {
@@ -127,11 +129,11 @@ function Marco() {
       )}
 
       <nav className="barra" aria-label="Secciones">
+        <button onClick={() => ir('hoy')} aria-current={marca('hoy')}><Sun />Hoy</button>
         <button onClick={() => ir('taller')} aria-current={marca('taller')}><Wrench />Taller</button>
-        <button onClick={() => ir('presupuestos')} aria-current={marca('presupuestos')}><FileText /><span>Presup.</span></button>
         <button className="scan" onClick={() => { setContexto(null); setHoja('escaner'); }} aria-label="Escanear"><ScanLine /></button>
-        <button onClick={() => ir('plata')} aria-current={marca('plata')}><Wallet />Plata</button>
-        <button onClick={() => setHoja('mas')} aria-current={['agenda', 'oc', 'clientes', 'stock', 'compras', 'ajustes'].includes(seccion) ? 'page' : undefined}><Ellipsis />Más</button>
+        <button onClick={() => ir('presupuestos')} aria-current={marca('presupuestos')}><FileText /><span>Presup.</span></button>
+        <button onClick={() => setHoja('mas')} aria-current={['agenda', 'oc', 'plata', 'clientes', 'stock', 'compras', 'diagnostico', 'ajustes'].includes(seccion) ? 'page' : undefined}><Ellipsis />Más</button>
       </nav>
 
       <Hoja abierta={hoja === 'nuevo'} cerrar={cerrar} titulo="Nuevo">
@@ -149,7 +151,7 @@ function Marco() {
       <Hoja abierta={hoja === 'mas'} cerrar={cerrar} titulo="Más">
         <div className="lista">
           <Opcion icono={Search} t="Buscar" d="Patente, cliente, orden o repuesto" onClick={() => setHoja('buscar')} />
-          {menu.filter(([id]) => !['taller', 'presupuestos', 'plata'].includes(id)).map(([id, t, I]) => <Opcion key={id} icono={I} t={t} d={id === 'stock' && reponer ? `${reponer} para reponer` : ''} onClick={() => elegir(id)} />)}
+          {menu.filter(([id]) => !['hoy', 'taller', 'presupuestos'].includes(id)).map(([id, t, I]) => <Opcion key={id} icono={I} t={t} d={id === 'stock' && reponer ? `${reponer} para reponer` : ''} onClick={() => elegir(id)} />)}
           <Opcion icono={LogOut} t="Salir" d={`Entraste como ${sesion.name}`} onClick={salir} />
         </div>
       </Hoja>
@@ -182,8 +184,10 @@ function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
     case 'compras': return <P.compras />;
     case 'compra': return <P.compra key={id} id={id} />;
     case 'plata': return <P.plata key={id === 'gasto' ? 'gasto' : 'plata'} vista={id} />;
-    case 'ajustes': return esAdmin(sesion) ? <P.ajustes /> : <Taller nuevo={nuevo} />;
-    default: return <Taller nuevo={nuevo} />;
+    case 'ajustes': return esAdmin(sesion) ? <P.ajustes /> : <Hoy nuevo={nuevo} />;
+    case 'taller': return <P.taller nuevo={nuevo} />;
+    case 'diagnostico': return <P.diagnostico key={id} vista={id} />;
+    default: return <Hoy nuevo={nuevo} />;
   }
 }
 

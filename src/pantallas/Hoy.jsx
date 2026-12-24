@@ -1,0 +1,96 @@
+import { MessageCircle, Plus, Search, Sun } from 'lucide-react';
+import { useDato } from '../nucleo/almacen';
+import { actualizarOrden } from '../nucleo/acciones';
+import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, formatearPatente, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
+import { corriendo, mensajeService, paraLlamar } from '../nucleo/proceso';
+import { paraReclamar, trabajosOrganismo } from '../nucleo/seguimiento';
+import { Boton, Cabecera, Patente, Vacio } from '../ui/piezas';
+import { FilaAviso } from '../ui/Reclamos';
+import { ir } from '../ui/ruta';
+
+const TOPE = 5;
+
+export default function Hoy({ nuevo }) {
+  const repairs = useDato('repairs'), budgets = useDato('budgets'), clients = useDato('clients');
+  const turnos = useDato('appointments').filter(t => t.fecha === hoyISO() && t.estado === 'agendado').sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+  const llamar = paraLlamar(useDato('vehicles'));
+  const reponer = useDato('inventory').filter(bajo);
+  const viejoPrimero = (a, b) => aFecha(a.date) - aFecha(b.date);
+  const de = s => repairs.filter(r => estadoDe(r).id === s).sort(viejoPrimero);
+  const siguen = [...de('en_proceso'), ...de('pendiente')], listos = de('listo');
+  const avisos = paraReclamar(trabajosOrganismo({ budgets, repairs, clients }));
+  // Lo de la municipalidad ya sale en sus avisos: acá van los particulares.
+  const deudas = repairs.filter(r => r.status === 'entregado' && saldoDe(r) > 0 && !ordenDeOrganismo(r, clients)).sort(viejoPrimero);
+  const tel = r => clients.find(c => c.id === r.clientId)?.phone || r.clientPhone;
+  const autos = turnos.length + siguen.length + listos.length, tramites = avisos.length + deudas.length + reponer.length + llamar.length;
+
+  return (
+    <>
+      <Cabecera titulo="Hoy" detalle={fechaLarga(hoyISO())}>
+        <button className="icono-btn solo-celu" onClick={() => window.dispatchEvent(new Event('tallercito:buscar'))} aria-label="Buscar"><Search /></button>
+        <button className="btn primario solo-celu" onClick={nuevo}><Plus />Nuevo</button>
+      </Cabecera>
+      {!autos && !tramites ? <Vacio icono={Sun} titulo="No hay nada pendiente"><p>Cuando entre un auto o haya algo para cobrar, aparece acá.</p><button className="btn primario" onClick={() => ir('orden', 'nueva')}>Entra un auto</button></Vacio> : (
+        <div className="hoy">
+          <div className="pila">
+            <Bloque titulo="Turnos" n={turnos.length} ver={() => ir('agenda')}>
+              {turnos.slice(0, TOPE).map(t => <button className="fila" key={t.id} onClick={() => ir('agenda')}><span className="hora">{t.hora || '—'}</span><span className="medio"><span className="t">{t.vehicle || 'Auto'}</span><span className="d">{[t.motivo, t.clientName].filter(Boolean).join('. ')}</span></span>{t.plate && <span className="fin"><Patente p={t.plate} /></span>}</button>)}
+            </Bloque>
+            <Bloque titulo="En qué seguir" n={siguen.length} ver={() => ir('taller')} vacio="No hay autos para trabajar">
+              {siguen.slice(0, TOPE).map(r => (
+                <Fila key={r.id} r={r} detalle={[r.description, corriendo(r) ? `Lo está haciendo ${corriendo(r).quien}` : r.mecanico].filter(Boolean).join('. ')}>
+                  {r.status === 'en_proceso' ? <Boton className="btn chico" alTocar={() => actualizarOrden(r.id, { status: 'listo' })} exito={`${r.vehicle || 'Orden'}: listo`}>{estadoDe(r).accion}</Boton>
+                    : <Boton className="btn chico" alTocar={() => actualizarOrden(r.id, { status: 'en_proceso' })} exito={`${r.vehicle || 'Orden'}: en curso`}>{estadoDe(r).accion}</Boton>}
+                </Fila>))}
+            </Bloque>
+            <Bloque titulo="Listos sin retirar" n={listos.length} ver={() => ir('taller')}>
+              {listos.slice(0, TOPE).map(r => (
+                <Fila key={r.id} r={r} detalle={[r.clientName, r.listoEn ? `listo ${hace(r.listoEn)}` : `entró ${hace(r.date)}`, saldoDe(r) > 0 && `debe ${plata(saldoDe(r))}`].filter(Boolean).join(', ')}>
+                  {telefonoWhatsApp(tel(r)) && <a className="btn chico" href={mensajeWhatsApp(tel(r), `Hola ${(r.clientName || '').split(' ')[0]}, tu ${r.vehicle || 'auto'}${r.plate ? ` (${formatearPatente(r.plate)})` : ''} ya está listo para retirar. ¡Te esperamos!`)} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}
+                </Fila>))}
+            </Bloque>
+          </div>
+          <div className="pila">
+            <Bloque titulo="Municipalidad" n={avisos.length} ver={() => ir('oc')}>{avisos.slice(0, TOPE).map(o => <FilaAviso key={o.id} o={o} />)}</Bloque>
+            <Bloque titulo="Para cobrar" n={deudas.length} ver={() => ir('plata', 'cobrar')}>
+              {deudas.slice(0, TOPE).map(r => <button className="fila" key={r.id} onClick={() => ir('orden', r.id)}><span className="medio"><span className="t">{r.clientName || 'Sin cliente'}</span><span className="d">{r.vehicle}, {r.entregadoEn ? `entregado ${hace(r.entregadoEn)}` : `entró hace ${diasDesde(r.date)} días`}</span></span><span className="fin negativo">{plata(saldoDe(r))}</span></button>)}
+            </Bloque>
+            <Facturar lista={repairs.filter(r => faltaFacturar(r, clients) && !avisos.some(o => o.r?.id === r.id))} />
+            <Bloque titulo="Para reponer" n={reponer.length} ver={() => ir('stock')}>
+              {reponer.slice(0, TOPE).map(p => <button className="fila" key={p.id} onClick={() => ir('producto', p.id)}><span className="medio"><span className="t">{p.name}</span>{p.supplier && <span className="d">{p.supplier}</span>}</span><span className="fin">{Number(p.quantity) > 0 ? `Quedan ${p.quantity}` : 'No queda'}</span></button>)}
+            </Bloque>
+            <Bloque titulo="Les toca service" n={llamar.length} ver={() => ir('agenda', 'llamar')}>
+              {llamar.slice(0, TOPE).map(v => { const t = clients.find(c => c.id === v.clientId)?.phone; return (
+                <div className="fila" key={v.id}><span className="medio"><span className="t">{descripcionVehiculo(v)}</span><span className="d">{[v.clientName, v.proximo.que, fechaCorta(v.proximo.fecha)].filter(Boolean).join(', ')}</span></span>
+                  {telefonoWhatsApp(t) && <a className="btn chico" href={mensajeWhatsApp(t, mensajeService(v))} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}</div>); })}
+            </Bloque>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Facturar({ lista }) {
+  return <Bloque titulo="Para facturar" n={lista.length} ver={() => ir('plata', 'facturar')}>{lista.slice(0, TOPE).map(r => <button className="fila" key={r.id} onClick={() => ir('orden', r.id)}><span className="medio"><span className="t">{r.vehicle}</span><span className="d">{r.clientName}</span></span><span className="fin">{plata(totalACobrar(r))}</span></button>)}</Bloque>;
+}
+
+// Un bloque sin nada no ocupa lugar, salvo que decirlo ayude.
+function Bloque({ titulo, n, ver, vacio, children }) {
+  if (!n && !vacio) return null;
+  return (
+    <section className="panel">
+      <div className="titulo-panel"><h2>{titulo}</h2>{n > 0 && <button className="enlace" onClick={ver}>{n > TOPE ? `Ver los ${n}` : 'Ver todo'}</button>}</div>
+      {n ? <div className="lista">{children}</div> : <p className="suave">{vacio}</p>}
+    </section>
+  );
+}
+
+function Fila({ r, detalle, children }) {
+  return (
+    <div className="fila con-accion">
+      <button className="medio" onClick={() => ir('orden', r.id)}><span className="t">{r.vehicle || 'Vehículo'} <Patente p={r.plate} /></span><span className="d recorte-2">{detalle}</span></button>
+      {children}
+    </div>
+  );
+}

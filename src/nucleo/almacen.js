@@ -2,7 +2,7 @@
 // Cada pantalla se suscribe solo a lo que usa, así un cambio no redibuja todo.
 import { useSyncExternalStore } from 'react';
 
-export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs'];
+export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs', 'diagramas'];
 // Con estas ya se puede mostrar la primera pantalla.
 const BASICAS = ['repairs', 'clients', 'config'];
 

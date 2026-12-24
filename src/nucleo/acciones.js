@@ -60,6 +60,7 @@ export async function actualizarOrden(id, cambios) {
   // Una orden vieja marcada "pagada" sin monto cargado se respeta.
   if (pagadoDe(r) > 0) datos.paymentStatus = estadoPago(conTotal);
   if (cambios.status === 'entregado' && r.status !== 'entregado') datos.entregadoEn = AHORA;
+  if (cambios.status === 'listo' && r.status !== 'listo') datos.listoEn = AHORA;
   // Al terminar o entregar, el reloj no puede seguir corriendo.
   if (['listo', 'entregado'].includes(cambios.status) && (nueva.tiempos || []).some(t => !t.hasta)) datos.tiempos = nueva.tiempos.map(t => (t.hasta ? t : { ...t, hasta: new Date().toISOString() }));
   const ops = [{ update: `repairs/${id}`, datos }];
@@ -143,6 +144,7 @@ export async function guardarOC(id, oc) {
     ...(r ? [{ update: `repairs/${r.id}`, datos: cambios }] : []),
   ]);
 }
+export const anotarReclamo = ({ b, r, paso }) => aplicar([{ update: r ? `repairs/${r.id}` : `budgets/${b.id}`, datos: { reclamos: agregar({ paso, fecha: new Date().toISOString(), user: quien() }) } }]);
 export const quitarOC = id => aplicar([{ update: `budgets/${id}`, datos: { oc: null, estado: 'enviado' } }]);
 
 export function duplicarPresupuesto(b) {
@@ -182,6 +184,7 @@ export const guardarCategoria = guardarEn('categories');
 export const guardarGasto = guardarEn('expenses');
 export const guardarTurno = guardarEn('appointments');
 export const guardarArmado = guardarEn('jobs');
+export const guardarDiagrama = guardarEn('diagramas');
 export const borrar = (tabla, id) => aplicar([{ borrar: `${tabla}/${id}` }]);
 
 // ── Repuestos ──

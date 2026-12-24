@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { User, Package, Wrench, FileText, Car } from 'lucide-react';
+import { User, Package, Wrench, FileText, Car, Stethoscope } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { buscar, descripcionVehiculo, numeroOrden, plata, totalDe, aFecha, fechaCorta, estadoDe } from '../nucleo/reglas';
 import { Hoja, Buscador, Patente, Vacio } from './piezas';
 import { ir } from './ruta';
+import { explicar, leerCodigo } from '../nucleo/diagnostico';
 
 export default function Busqueda({ cerrar }) {
   return <Hoja abierta cerrar={cerrar} titulo="Buscar" ancha><Cuerpo cerrar={cerrar} /></Hoja>;
@@ -13,7 +14,9 @@ function Cuerpo({ cerrar }) {
   const [q, setQ] = useState('');
   const repairs = useDato('repairs'), clients = useDato('clients'), vehicles = useDato('vehicles'), inventory = useDato('inventory'), budgets = useDato('budgets');
   const recientes = l => [...l].sort((a, b) => aFecha(b.date || b.createdAt) - aFecha(a.date || a.createdAt));
+  const falla = leerCodigo(q);
   const grupos = !q.trim() ? [] : [
+    ['Código de falla', falla ? [{ ...explicar(falla), id: falla }] : [], k => ({ ico: Stethoscope, t: `${k.codigo}: ${k.titulo}`, d: k.zona, ruta: ['diagnostico', k.codigo] })],
     ['Órdenes', recientes(repairs.filter(r => buscar(q, r.plate, r.vehicle, r.clientName, r.orderNumber, r.interno, r.description, r.oc?.numero, r.factura?.numero))), r => ({ ico: Wrench, t: r.vehicle || 'Vehículo', d: `Orden ${numeroOrden(r)}, ${fechaCorta(r.date)}. ${estadoDe(r).paso}`, fin: <Patente p={r.plate} />, ruta: ['orden', r.id] })],
     ['Clientes', clients.filter(c => buscar(q, c.name, c.phone)), c => ({ ico: User, t: c.name, d: c.phone, ruta: ['cliente', c.id] })],
     ['Vehículos', vehicles.filter(v => buscar(q, v.plate, descripcionVehiculo(v), v.interno)), v => ({ ico: Car, t: descripcionVehiculo(v), d: v.clientName, fin: <Patente p={v.plate} />, ruta: v.clientId ? ['cliente', v.clientId] : ['clientes'] })],

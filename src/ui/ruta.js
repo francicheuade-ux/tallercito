@@ -38,7 +38,7 @@ const oirAncho = f => { mq.addEventListener('change', f); return () => mq.remove
 export const useCompu = () => useSyncExternalStore(oirAncho, () => mq.matches);
 
 export const partir = hash => {
-  const [pantalla = 'taller', id = '', extra = ''] = hash.replace(/^#\//, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const [pantalla = 'hoy', id = '', extra = ''] = hash.replace(/^#\//, '').split('/').filter(Boolean).map(decodeURIComponent);
   return { pantalla, id, extra };
 };
 
@@ -47,7 +47,7 @@ export const LISTA_DE = { orden: 'taller', presupuesto: 'presupuestos', cliente:
 let fondo = '';
 const anotar = () => {
   const { pantalla } = partir(location.hash);
-  if (!LISTA_DE[pantalla]) fondo = location.hash || '#/taller';
+  if (!LISTA_DE[pantalla]) fondo = location.hash || '#/hoy';
   else if (!fondo) fondo = '#/' + LISTA_DE[pantalla];
 };
 anotar();

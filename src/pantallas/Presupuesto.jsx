@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Copy, MessageCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import { Copy, FolderOpen, MessageCircle, Pencil, Printer, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { duplicarPresupuesto, borrar, pasarATaller } from '../nucleo/acciones';
 import { ETAPAS, etapaDe, totalDe, plata, fechaLarga, esOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, fechaCorta } from '../nucleo/reglas';
 import { imprimirPresupuesto } from '../nucleo/imprimir';
 import { Cabecera, Patente, Boton, Confirmar, Vacio } from '../ui/piezas';
 import HojaOC from '../ui/HojaOC';
+import HojaCarpeta from '../ui/HojaCarpeta';
 import Adjuntos from '../ui/Adjuntos';
 import { avisar } from '../ui/avisos';
 import { ir, reemplazar } from '../ui/ruta';
@@ -49,6 +50,7 @@ export default function Presupuesto({ id }) {
             <div className="botones">
               <button className="btn" onClick={() => imprimirPresupuesto(b, empresa) || avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error')}><Printer />Imprimir o PDF</button>
               {telefonoWhatsApp(tel) && <a className="btn" href={mensajeWhatsApp(tel, texto)} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>}
+              {organismo && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
             </div>
           </section>
           {b.oc && (
@@ -66,6 +68,7 @@ export default function Presupuesto({ id }) {
         {orden ? <button className="btn primario" onClick={() => ir('orden', orden.id)}>Ver la orden de trabajo</button>
           : organismo && !b.oc ? <><button className="btn primario" onClick={() => setHoja('oc')}>Cargar orden de compra</button></> : alTaller}
       </div>
+      <HojaCarpeta b={b} r={orden} abierta={hoja === 'carpeta'} cerrar={cerrar} />
       <HojaOC b={b} abierta={hoja === 'oc'} cerrar={cerrar} />
       <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrar('budgets', id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
     </>

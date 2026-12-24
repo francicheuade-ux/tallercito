@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Plus, Search, Wrench } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden } from '../nucleo/acciones';
-import { ESTADOS, proximoEstado, saldoDe, totalACobrar, plata, diasDesde, etapaDe, faltaFacturar, aFecha, fechaCorta, buscar, numeroOrden, estadoDe, hoyISO } from '../nucleo/reglas';
-import { corriendo, paraLlamar } from '../nucleo/proceso';
+import { ESTADOS, proximoEstado, saldoDe, totalACobrar, plata, diasDesde, aFecha, fechaCorta, buscar, numeroOrden, estadoDe } from '../nucleo/reglas';
+import { corriendo } from '../nucleo/proceso';
 import { Cabecera, Pestanas, Patente, Vacio, Boton, Buscador, Estado } from '../ui/piezas';
 import Tabla from '../ui/Tabla';
 import { ir, useHash } from '../ui/ruta';
@@ -11,8 +11,6 @@ import { hacer } from '../ui/avisos';
 
 export default function Taller({ nuevo }) {
   const repairs = useDato('repairs');
-  const budgets = useDato('budgets');
-  const clients = useDato('clients');
   const [vista, setVista] = useState(() => sessionStorage.getItem('taller-vista') || '');
   const [encima, setEncima] = useState('');
   const [modo, setModo] = useState(() => localStorage.getItem('taller-modo') || 'tablero');
@@ -32,11 +30,6 @@ export default function Taller({ nuevo }) {
   const actual = vista || adentro.find(e => porEstado[e.id].length)?.id || 'pendiente';
   const elegir = v => { sessionStorage.setItem('taller-vista', v); setVista(v); };
 
-  const turnosHoy = useDato('appointments').filter(t => t.fecha === hoyISO() && t.estado === 'agendado');
-  const llamar = paraLlamar(useDato('vehicles'));
-  const conOC = budgets.filter(b => etapaDe(b) === 'oc');
-  const sinFactura = repairs.filter(r => faltaFacturar(r, clients));
-  const deudas = repairs.filter(r => r.status === 'entregado' && saldoDe(r) > 0);
   const total = adentro.reduce((s, e) => s + porEstado[e.id].length, 0);
 
   const pasa = r => buscar(q, r.plate, r.vehicle, r.clientName, r.description, r.interno, r.orderNumber, r.oc?.numero);
@@ -54,16 +47,6 @@ export default function Taller({ nuevo }) {
         <button className="icono-btn solo-celu" onClick={() => window.dispatchEvent(new Event('tallercito:buscar'))} aria-label="Buscar"><Search /></button>
         <button className="btn primario solo-celu" onClick={nuevo}><Plus />Nuevo</button>
       </Cabecera>
-
-      {(turnosHoy.length > 0 || llamar.length > 0 || conOC.length > 0 || sinFactura.length > 0 || deudas.length > 0) && (
-        <div className="por-hacer" aria-label="Para hacer">
-          {turnosHoy.length > 0 && <button onClick={() => ir('agenda')}><span className="n">{turnosHoy.length}</span>{turnosHoy.length === 1 ? 'turno hoy' : 'turnos hoy'}</button>}
-          {conOC.length > 0 && <button onClick={() => ir('oc')}><span className="n">{conOC.length}</span>con orden de compra, para empezar</button>}
-          {sinFactura.length > 0 && <button onClick={() => (sinFactura.length === 1 ? ir('orden', sinFactura[0].id) : ir('plata', 'facturar'))}><span className="n ambar">{sinFactura.length}</span>para facturar</button>}
-          {deudas.length > 0 && <button onClick={() => ir('plata', 'cobrar')}><span className="n rojo">{deudas.length}</span>{deudas.length === 1 ? 'entregado sin cobrar' : 'entregados sin cobrar'}</button>}
-          {llamar.length > 0 && <button onClick={() => ir('agenda', 'llamar')}><span className="n verde">{llamar.length}</span>{llamar.length === 1 ? 'para avisarle del service' : 'para avisarles del service'}</button>}
-        </div>
-      )}
 
       <div className="solo-celu">
         <Pestanas etiqueta="Etapa" valor={actual} cambiar={elegir} opciones={ESTADOS.map(e => ({ id: e.id, titulo: e.titulo, cuenta: e.id === 'entregado' ? 0 : porEstado[e.id].length }))} />

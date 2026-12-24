@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine } from 'lucide-react';
+import { Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine, FolderOpen } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, borrarOrden, quitarCobro, facturar } from '../nucleo/acciones';
 import { ESTADOS, estadoDe, proximoEstado, estadoCobro, saldoDe, totalDe, totalACobrar, plata, fechaCorta, hace, numeroOrden, faltaFacturar, ordenDeOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente } from '../nucleo/reglas';
@@ -7,6 +7,8 @@ import { imprimirOrden } from '../nucleo/imprimir';
 import { Cabecera, Patente, Estado, Boton, Confirmar, Vacio } from '../ui/piezas';
 import { PanelTrabajo, PanelRevision, HojaEntrega } from '../ui/PanelesOrden';
 import Adjuntos from '../ui/Adjuntos';
+import HojaCarpeta from '../ui/HojaCarpeta';
+import { PanelDiagnostico } from '../ui/PanelDiagnostico';
 import { HojaCobro, HojaFactura, HojaItems } from '../ui/HojasOrden';
 import { escanear, hacer, avisar } from '../ui/avisos';
 import { ir, reemplazar } from '../ui/ruta';
@@ -65,6 +67,7 @@ export default function Orden({ id }) {
           </section>
 
           <PanelTrabajo r={r} />
+          <PanelDiagnostico r={r} />
 
           <section className="panel">
             <div className="titulo-panel"><h2>Precio</h2><button className="enlace" onClick={() => setHoja('items')}>{total ? 'Cambiar' : 'Cargar'}</button></div>
@@ -110,11 +113,14 @@ export default function Orden({ id }) {
                 : <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('factura')}>Cargar factura</button>}
             </section>
           )}
+          {(ordenDeOrganismo(r, clients) || r.factura) && <Adjuntos id={`factura-${id}`} titulo="Factura adjunta" pdf />}
+          {ordenDeOrganismo(r, clients) && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
           <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar orden</button>
         </div>
       </div>
       {accion && <div className="siguiente">{accion}</div>}
 
+      <HojaCarpeta b={budgets.find(b => b.id === r.budgetId)} r={r} abierta={hoja === 'carpeta'} cerrar={cerrar} />
       <HojaCobro r={r} abierta={hoja === 'cobro'} cerrar={cerrar} />
       <HojaFactura r={r} abierta={hoja === 'factura'} cerrar={cerrar} />
       <HojaEntrega r={r} abierta={hoja === 'entrega'} cerrar={cerrar} />

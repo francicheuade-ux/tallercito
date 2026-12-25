@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Download, Wallet, FileText, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { guardarGasto, borrar } from '../nucleo/acciones';
-import { COMPROBANTES, MEDIOS, RUBROS, aFecha, diaISO, diasDesde, faltaFacturar, fechaLarga, fechaCorta, hoyISO, ivaDe, mesDe, movimientos, moverMes, nombreMes, num, plata, saldoDe, totalACobrar } from '../nucleo/reglas';
+import { COMPROBANTES, MEDIOS, RUBROS, aFecha, diaISO, diasDesde, faltaFacturar, fechaLarga, fechaCorta, hoyISO, ivaDe, mesDe, movimientos, moverMes, nombreMes, num, plata, saldoDe, totalACobrar, esAdmin } from '../nucleo/reglas';
 import { Cabecera, Pestanas, Vacio, Hoja, Campo, Plata as CampoPlata, Patente, Boton } from '../ui/piezas';
 import { hacer, avisar } from '../ui/avisos';
 import Tabla from '../ui/Tabla';
 import Barras from '../ui/Barras';
 import { horasTxt, rendimiento } from '../nucleo/proceso';
+import { GananciaMes } from '../ui/Ganancia';
 import { ir, reemplazar, useCompu } from '../ui/ruta';
 
 const suma = (l, f) => l.reduce((s, x) => s + (Number(f(x)) || 0), 0);
@@ -16,7 +17,7 @@ export default function Plata({ vista }) {
   const repairs = useDato('repairs'), expenses = useDato('expenses'), purchases = useDato('purchases'), clients = useDato('clients');
   const [mes, setMes] = useState(mesDe(new Date()));
   const [gasto, setGasto] = useState(vista === 'gasto' ? {} : null);
-  const compu = useCompu();
+  const compu = useCompu(), admin = esAdmin(useDato('sesion'));
   const actual = ['cobrar', 'facturar', 'informe', 'rendimiento'].includes(vista) ? vista : 'caja';
   const deudas = repairs.filter(r => saldoDe(r) > 0);
   const sinFactura = repairs.filter(r => faltaFacturar(r, clients));
@@ -24,14 +25,14 @@ export default function Plata({ vista }) {
   return (
     <div className="angosta">
       <Cabecera titulo="Plata"><button className="btn primario" onClick={() => setGasto({})}><Plus />Gasto</button></Cabecera>
-      <Pestanas etiqueta="Ver" valor={actual} cambiar={v => reemplazar('plata', v === 'caja' ? '' : v)} opciones={[{ id: 'caja', titulo: 'Caja' }, { id: 'cobrar', titulo: 'Por cobrar', cuenta: deudas.length }, { id: 'facturar', titulo: 'Facturas', cuenta: sinFactura.length }, { id: 'informe', titulo: 'IVA' }, { id: 'rendimiento', titulo: 'Rendimiento' }]} />
+      <Pestanas etiqueta="Ver" valor={actual} cambiar={v => reemplazar('plata', v === 'caja' ? '' : v)} opciones={[{ id: 'caja', titulo: 'Caja' }, { id: 'cobrar', titulo: 'Por cobrar', cuenta: deudas.length }, { id: 'facturar', titulo: 'Facturas', cuenta: sinFactura.length }, { id: 'informe', titulo: 'IVA' }, { id: 'rendimiento', titulo: admin ? 'Ganancia' : 'Rendimiento' }]} />
       {actual !== 'cobrar' && !(compu && actual === 'caja') && (
         <div className="selector-mes"><button className="icono-btn" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior"><ChevronLeft /></button><strong>{nombreMes(mes)}</strong><button className="icono-btn" disabled={mes >= mesDe(new Date())} style={{ opacity: mes >= mesDe(new Date()) ? 0.3 : 1 }} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente"><ChevronRight /></button></div>
       )}
       {actual === 'caja' && (compu ? <Panel {...datos} setMes={setMes} deudas={deudas} sinFactura={sinFactura} abrirGasto={setGasto} /> : <Caja {...datos} abrirGasto={setGasto} />)}
       {actual === 'cobrar' && <PorCobrar deudas={deudas} />}
       {actual === 'facturar' && <Facturas {...datos} pendientes={sinFactura} />}
-      {actual === 'rendimiento' && <Rendimiento repairs={repairs} mes={mes} />}
+      {actual === 'rendimiento' && <Rendimiento repairs={repairs} mes={mes} admin={admin} />}
       {actual === 'informe' && <Informe {...datos} />}
       <Hoja abierta={!!gasto} cerrar={() => setGasto(null)} titulo={gasto?.id ? 'Editar gasto' : 'Nuevo gasto'}>{gasto && <FormGasto g={gasto} cerrar={() => setGasto(null)} />}</Hoja>
     </div>
@@ -191,15 +192,16 @@ function Informe({ repairs, expenses, purchases, mes }) {
 }
 
 // Cómo viene el taller: cuánto deja cada trabajo y qué hizo cada mecánico.
-function Rendimiento({ repairs, mes }) {
+function Rendimiento({ repairs, mes, admin }) {
   const inventory = useDato('inventory'), mecanicos = useDato('config').tallerConfig?.mecanicos || [];
   const x = rendimiento({ repairs, inventory, mecanicos, mes });
   if (!x.autos) return <Vacio icono={Wallet} titulo="Ningún auto entregado este mes">Cuando entregues autos vas a ver cuánto dejó cada uno y qué hizo cada mecánico.</Vacio>;
   return (
     <div className="pila">
+      {admin && <GananciaMes mes={mes} />}
       <div className="cifras" style={{ margin: 0 }}><div><span>Mano de obra</span><b>{plata(x.mano)}</b></div><div><span>Autos entregados</span><b>{x.autos}</b></div><div><span>Promedio por auto</span><b>{plata(x.total / x.autos)}</b></div>{x.dias !== null && <div><span>Días en el taller</span><b>{x.dias.toLocaleString('es-AR', { maximumFractionDigits: 1 })}</b></div>}{x.min >= 1 && <div><span>Horas trabajadas</span><b>{horasTxt(x.min)}</b></div>}</div>
-      <section className="panel"><h2>Repuestos</h2><div className="renglones"><div><span>Los cobraste</span><span>{plata(x.repuestos)}</span></div><div><span>Te costaron</span><span>{plata(-x.gastado)}</span></div><div className="total"><span>Te dejaron</span><span>{plata(x.repuestos - x.gastado)}</span></div></div>
-        {x.sinCosto > 0 && <p className="suave chica" style={{ marginTop: 10 }}>{x.sinCosto === 1 ? 'Un repuesto no tiene costo cargado' : `${x.sinCosto} repuestos no tienen costo cargado`}, así que la ganancia real es menor.</p>}</section>
+      {!admin && <section className="panel"><h2>Repuestos</h2><div className="renglones"><div><span>Los cobraste</span><span>{plata(x.repuestos)}</span></div><div><span>Te costaron</span><span>{plata(-x.gastado)}</span></div><div className="total"><span>Te dejaron</span><span>{plata(x.repuestos - x.gastado)}</span></div></div>
+        {x.sinCosto > 0 && <p className="suave chica" style={{ marginTop: 10 }}>{x.sinCosto === 1 ? 'Un repuesto no tiene costo cargado' : `${x.sinCosto} repuestos no tienen costo cargado`}, así que la ganancia real es menor.</p>}</section>}
       <section className="panel"><h2>Por mecánico</h2><div className="lista">{x.personas.map(p => (
         <div className="fila" key={p.id}><span className="medio"><span className="t">{p.nombre}</span><span className="d">{[p.autos === 1 ? '1 auto' : `${p.autos} autos`, p.min >= 1 && horasTxt(p.min)].filter(Boolean).join(', ')}</span></span><span className="fin">{plata(p.mano)}{p.porcentaje > 0 && <span className="d">Comisión {plata(p.comision)}</span>}</span></div>))}</div>
         <p className="suave chica" style={{ marginTop: 10 }}>Mano de obra de los autos entregados, con IVA incluido. La comisión de cada uno se pone en Ajustes.</p></section>

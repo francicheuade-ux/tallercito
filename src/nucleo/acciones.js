@@ -27,6 +27,13 @@ function diferenciaStock(antes, despues, motivo) {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(id => moverStock(id, (a[id] || 0) - (b[id] || 0), motivo));
 }
 
+// Guarda en la orden lo que costó cada repuesto ese día: si después sube, la ganancia no cambia.
+const conCompra = (items, antes = []) => (items || []).map(it => {
+  if (num(it.compra) || !it.id) return it;
+  const compra = num(antes?.find(x => x.id === it.id)?.compra) || num(buscarEn('inventory', it.id)?.cost);
+  return compra ? { ...it, compra } : it;
+});
+
 const totales = x => ({ partsCost: totalItems(x.partsUsed), totalCost: totalDe(x) });
 const estadoPago = r => {
   const total = totalACobrar(r), pagado = pagadoDe(r);
@@ -43,6 +50,7 @@ export async function crearOrden(t, opsExtra = () => []) {
       plate: '', vehicle: '', km: '', clientId: '', clientName: '', clientPhone: '', vehicleId: '', interno: '', dependencia: '',
       description: '', notes: '', status: 'pendiente', payments: [], partsUsed: [], laborCost: 0, ...t,
     };
+    orden.partsUsed = conCompra(orden.partsUsed);
     return [
       { set: `repairs/${id}`, datos: { ...orden, ...totales(orden), paymentStatus: 'debe', orderNumber, date: AHORA, createdBy: quien() } },
       ...diferenciaStock([], orden.partsUsed, `Orden ${n}`),
@@ -54,6 +62,7 @@ export async function crearOrden(t, opsExtra = () => []) {
 
 export async function actualizarOrden(id, cambios) {
   const r = buscarEn('repairs', id);
+  if (cambios.partsUsed) cambios = { ...cambios, partsUsed: conCompra(cambios.partsUsed, r.partsUsed) };
   const nueva = { ...r, ...cambios };
   const datos = { ...cambios, updatedBy: quien() };
   if ('partsUsed' in cambios || 'laborCost' in cambios) Object.assign(datos, totales(nueva));
@@ -69,11 +78,14 @@ export async function actualizarOrden(id, cambios) {
   await aplicar(ops);
 }
 
+// Solo costos y horas: no toca precios, stock ni cobros.
+export const guardarCostos = (id, datos) => aplicar([{ update: `repairs/${id}`, datos: { ...datos, updatedBy: quien() } }]);
+
 export async function entregar(id, recordar) {
   const { vehicleId, ...delAuto } = recordar || {};
   const r = buscarEn('repairs', id), ahora = new Date().toISOString();
   await aplicar([
-    { update: `repairs/${id}`, datos: { status: 'entregado', entregadoEn: AHORA, updatedBy: quien(), ...((r.tiempos || []).some(t => !t.hasta) ? { tiempos: r.tiempos.map(t => (t.hasta ? t : { ...t, hasta: ahora })) } : {}) } },
+    { update: `repairs/${id}`, datos: { status: 'entregado', entregadoEn: AHORA, updatedBy: quien(), ...(r.partsUsed?.length ? { partsUsed: conCompra(r.partsUsed) } : {}), ...((r.tiempos || []).some(t => !t.hasta) ? { tiempos: r.tiempos.map(t => (t.hasta ? t : { ...t, hasta: ahora })) } : {}) } },
     ...(vehicleId ? [{ update: `vehicles/${vehicleId}`, datos: delAuto }] : []),
   ]);
 }
@@ -115,7 +127,7 @@ export async function facturar(id, factura) {
   const r = buscarEn('repairs', id);
   const f = factura || null;
   await aplicar([
-    { update: `repairs/${id}`, datos: { factura: f || null } },
+    { update: `repairs/${id}`, datos: { factura: f || null, ...(r.facturaPendiente ? { facturaPendiente: null } : {}) } },
     ...conPresupuesto(r, { estado: etapaSegunOrden({ ...r, factura: f }), factura: f || null }),
   ]);
 }
@@ -252,6 +264,9 @@ export async function borrarCompra(id) {
 export const guardarFoto = (repairId, data) => aplicar([{ set: `photos/${nuevoId('photos')}`, datos: { repairId, data, date: AHORA, user: quien() } }]);
 
 // ── Ajustes ──
+// El número se anota antes de pedirle la factura a ARCA. Ver api/factura.js
+export const reservarFactura = (id, f) => aplicar([{ update: `repairs/${id}`, datos: { facturaPendiente: f } }]);
+export const guardarPase = (modo, pase) => aplicar([{ set: 'config', datos: { arcaPase: { ...leer().config.arcaPase, [modo]: pase } } }]);
 export const guardarTaller = tallerConfig => aplicar([{ set: 'config', datos: { tallerConfig } }]);
 export async function guardarUsuario({ claveNueva, ...u }) {
   const lista = leer().config.tallerUsers || [];

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bluetooth, BookOpen, ChevronRight, FileText, Globe, ListChecks, MapPin, MessageCircle, Plus, Play, Printer, Search, Stethoscope, Trash2 } from 'lucide-react';
+import { Bluetooth, BookOpen, ChevronRight, FileText, Globe, ListChecks, MapPin, MessageCircle, Plus, Play, Printer, Search, Sparkles, Stethoscope, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden } from '../nucleo/acciones';
 import { buscarEnWeb, casosDe, diagramasPara, explicar, leerCodigo } from '../nucleo/diagnostico';
@@ -11,6 +11,8 @@ import { hayInforme, mensajeInforme, partesInforme } from '../nucleo/informe';
 import { imprimirInforme } from '../nucleo/imprimir';
 import { fichaObd, imagenes, videos } from '../nucleo/fuentes';
 import AyudaAuto from './AyudaAuto';
+import HojaInvestigar from './Investigar';
+import { useServidor } from '../nucleo/servidor';
 import HojaModelo from './HojaModelo';
 import HojaLector from './HojaLector';
 import { HojaSintoma } from './Sintomas';
@@ -29,6 +31,7 @@ export function PanelDiagnostico({ r, tel }) {
   const volvio = v ? vueltas(r, repairs, x => vehiculoDe(x, vehicles)?.id === v.id) : [];
   const mias = [...(r.fallas || []).map(f => f.codigo), ...(r.sintomas || []).map(s => s.id)];
   const comunes = v ? repetidas(repairs, x => vehiculoDe(x, vehicles)).filter(f => mismoModelo(f, v) && mias.includes(f.clave)) : [];
+  const { asistente } = useServidor();
   const [nuevo, setNuevo] = useState('');
   const [abierta, setAbierta] = useState('');
   const fallas = r.fallas || [], mios = diagramasPara(diagramas, v), f = fallas.find(x => x.codigo === abierta);
@@ -54,6 +57,7 @@ export function PanelDiagnostico({ r, tel }) {
       {volvio.map(x => <button key={x.r.id} className="alerta repite" onClick={() => ir('orden', x.r.id)}><span>Este auto ya vino por lo mismo el {fechaCorta(x.r.date)}: {x.por.map(nombreClave).join('; ')}.</span><ChevronRight aria-hidden /></button>)}
       {comunes.map(c => <p key={c.id} className="nota-caja repite-modelo">Pasó en {c.autos} {c.make} {c.model} del taller: {nombreClave(c.clave)}.{c.soluciones.length > 0 && ` Era: ${[...new Set(c.soluciones)].join('; ')}.`}</p>)}
       <div className="botones herramientas-diag">
+        {auto && (asistente || r.investigacion) && <button className="btn chico" onClick={() => setHoja('investigar')}><Sparkles />{r.investigacion ? 'Lo investigado' : 'Investigar'}</button>}
         <button className="btn chico" onClick={() => setHoja('sintoma')}><Stethoscope />Por síntoma</button>
         <button className="btn chico" onClick={() => setHoja('leer')}><Bluetooth />Leer del auto</button>
         {v && <button className="btn chico" onClick={() => setHoja('modelo')}><MapPin />{modelo && cargado(modelo) ? 'Dónde está y ficha' : 'Dónde está'}</button>}
@@ -62,6 +66,7 @@ export function PanelDiagnostico({ r, tel }) {
       <AyudaAuto v={auto} abierta={hoja === 'ayuda'} cerrar={cerrar} />
       <HojaSintoma r={r} v={auto} abierta={hoja === 'sintoma'} cerrar={cerrar} />
       <HojaLector abierta={hoja === 'leer'} cerrar={cerrar} alLeer={anotar} />
+      {auto && <HojaInvestigar r={r} auto={auto} abierta={hoja === 'investigar'} cerrar={cerrar} />}
       <HojaModelo v={v} abierta={hoja === 'modelo'} cerrar={cerrar} />
       <Hoja abierta={hoja === 'informe'} cerrar={cerrar} titulo="Informe para el cliente" ancha>{hoja === 'informe' && <Informe r={r} tel={tel} />}</Hoja>
       <Hoja abierta={!!f} cerrar={() => setAbierta('')} titulo={abierta} ancha>{f && <><DetalleCodigo codigo={f.codigo} r={r} /><Solucion key={f.codigo} r={r} f={f} cerrar={() => setAbierta('')} /></>}</Hoja>

@@ -566,3 +566,6 @@ button.fila:hover{background:#FAFBFC}
 /* Fallas conocidas y documentos */
 .falla{border-top:1px solid var(--linea)} .falla:first-child{border-top:0} .falla summary{list-style:none;cursor:pointer;border-top:0} .falla summary::-webkit-details-marker{display:none} .falla summary svg{width:20px;height:20px;flex-shrink:0;transition:transform .15s} .falla[open] summary svg{transform:rotate(90deg)}
 .falla-cuerpo{padding:0 16px 10px;display:grid;gap:6px} .nota-fuente{margin-top:8px} .busca-doc{margin-top:12px}
+.corte{border:0;border-top:1px solid var(--linea);margin:18px 0}
+.hallado{display:grid;gap:10px}
+.hallado .grupo-titulo{margin-top:8px}

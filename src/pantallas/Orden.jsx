@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine, FolderOpen } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, borrarOrden, quitarCobro, facturar } from '../nucleo/acciones';
-import { ESTADOS, estadoDe, proximoEstado, estadoCobro, saldoDe, totalDe, totalACobrar, plata, fechaCorta, hace, numeroOrden, faltaFacturar, ordenDeOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente } from '../nucleo/reglas';
+import { ESTADOS, estadoDe, proximoEstado, estadoCobro, saldoDe, totalDe, totalACobrar, plata, fechaCorta, hace, numeroOrden, faltaFacturar, ordenDeOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, esAdmin } from '../nucleo/reglas';
 import { imprimirOrden } from '../nucleo/imprimir';
 import { Cabecera, Patente, Estado, Boton, Confirmar, Vacio } from '../ui/piezas';
 import { PanelTrabajo, PanelRevision, HojaEntrega } from '../ui/PanelesOrden';
@@ -11,6 +11,9 @@ import HojaCarpeta from '../ui/HojaCarpeta';
 import { PanelDiagnostico } from '../ui/PanelDiagnostico';
 import { HojaCobro, HojaFactura, HojaItems } from '../ui/HojasOrden';
 import { escanear, hacer, avisar } from '../ui/avisos';
+import { BotonImprimirFactura } from '../ui/FacturaArca';
+import { useServidor } from '../nucleo/servidor';
+import { PanelGanancia } from '../ui/Ganancia';
 import { ir, reemplazar } from '../ui/ruta';
 
 export function Renglones({ x, total }) {
@@ -29,6 +32,8 @@ export default function Orden({ id }) {
   const clients = useDato('clients');
   const config = useDato('config');
   const budgets = useDato('budgets');
+  const emite = !!useServidor().factura;
+  const admin = esAdmin(useDato('sesion'));
   const [hoja, setHoja] = useState('');
   const [cobroABorrar, setCobroABorrar] = useState(-1);
   if (!r) return <Vacio titulo="Esta orden ya no existe"><button className="btn" onClick={() => reemplazar('taller')}>Ir al taller</button></Vacio>;
@@ -45,7 +50,7 @@ export default function Orden({ id }) {
   // Un solo botón grande: lo que sigue.
   let accion;
   if (sig && estado.id !== 'listo') accion = <Boton className="btn primario" alTocar={() => actualizarOrden(id, { status: sig.id })} exito={sig.paso}>{estado.accion}</Boton>;
-  else if (facturaPendiente) accion = <button className="btn primario" onClick={() => setHoja('factura')}>Cargar factura</button>;
+  else if (facturaPendiente) accion = <button className="btn primario" onClick={() => setHoja('factura')}>{emite && admin ? 'Emitir factura' : 'Cargar factura'}</button>;
   else if (saldo > 0 && (estado.id === 'entregado' || !r.oc)) accion = <button className="btn primario" onClick={() => setHoja('cobro')}>Cobrar {plata(saldo)}</button>;
   else if (sig) accion = <button className="btn primario" onClick={() => setHoja('entrega')}>Entregar auto</button>;
 
@@ -104,18 +109,20 @@ export default function Orden({ id }) {
             {saldo > 0 && <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('cobro')}><Plus />{r.payments?.length ? 'Otro cobro' : 'Registrar cobro o seña'}</button>}
           </section>
 
+          {admin && <PanelGanancia r={r} />}
+
           {(ordenDeOrganismo(r, clients) || r.factura || aCobrar > 0) && (
             <section className="panel">
-              <div className="titulo-panel"><h2>Factura</h2>{r.factura && <button className="enlace" onClick={() => setHoja('factura')}>Cambiar</button>}</div>
+              <div className="titulo-panel"><h2>Factura</h2>{r.factura && !r.factura.cae && <button className="enlace" onClick={() => setHoja('factura')}>Cambiar</button>}</div>
               {r.oc && <p>Orden de compra {r.oc.numero} por {plata(r.oc.monto)}</p>}
               {budgets.some(b => b.id === r.budgetId) && <button className="enlace" onClick={() => ir('presupuesto', r.budgetId)}>Ver presupuesto</button>}
-              {r.factura ? <><p>{r.factura.tipo} {r.factura.numero}<br /><span className="suave">{fechaCorta(r.factura.fecha)}, {plata(r.factura.monto)}</span></p><Boton className="enlace rojo" alTocar={() => facturar(id, null)} exito="Factura quitada">Quitar factura</Boton></>
-                : <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('factura')}>Cargar factura</button>}
+              {r.factura ? <><p>{r.factura.tipo} {r.factura.numero}<br /><span className="suave">{fechaCorta(r.factura.fecha)}, {plata(r.factura.monto)}{r.factura.cae && `, CAE ${r.factura.cae}`}</span></p>{r.factura.cae ? <><BotonImprimirFactura f={r.factura} /><p className="suave chica nota-fuente">Para anularla hace falta una nota de crédito, desde la web de ARCA.</p></> : <Boton className="enlace rojo" alTocar={() => facturar(id, null)} exito="Factura quitada">Quitar factura</Boton>}</>
+                : <button className="btn ancho" style={{ marginTop: 8 }} onClick={() => setHoja('factura')}>{r.facturaPendiente ? 'Terminar de emitir la factura' : emite && admin ? 'Emitir factura' : 'Cargar factura'}</button>}
             </section>
           )}
           {(ordenDeOrganismo(r, clients) || r.factura) && <Adjuntos id={`factura-${id}`} titulo="Factura adjunta" pdf />}
           {ordenDeOrganismo(r, clients) && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
-          <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar orden</button>
+          {!r.factura?.cae && !r.facturaPendiente && <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar orden</button>}
         </div>
       </div>
       {accion && <div className="siguiente">{accion}</div>}

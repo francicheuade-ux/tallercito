@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { guardarTaller, guardarUsuario, borrarUsuario } from '../nucleo/acciones';
 import { Cabecera, Campo, Hoja, Pestanas, Boton } from '../ui/piezas';
+import { CostoHora } from '../ui/Ganancia';
 import { num } from '../nucleo/reglas';
 import { avisar, hacer } from '../ui/avisos';
 
@@ -20,6 +21,7 @@ export default function Ajustes() {
       <Cabecera titulo="Ajustes" />
       <div className="pila">
         <section className="panel"><form className="formulario" onSubmit={e => { e.preventDefault(); hacer(() => guardarTaller({ ...t, nombre: nombre.trim() }), 'Nombre guardado'); }}><Campo etiqueta="Nombre del taller"><span className="con-boton"><input value={nombre} onChange={e => setNombre(e.target.value)} required /><button className="btn" disabled={nombre === (t.nombre || '')}>Guardar</button></span></Campo></form></section>
+        <section className="panel"><CostoHora /></section>
         <section className="panel"><div className="titulo-panel"><h2>Empresas</h2><button className="enlace" onClick={() => setEmpresa({})}><Plus />Agregar</button></div><p className="suave chica" style={{ marginBottom: 8 }}>Sus datos salen impresos en los presupuestos.</p>
           <div className="lista">{empresas.map(e => <button className="fila" key={e.id} onClick={() => setEmpresa(e)}><span className="medio"><span className="t">{e.nombre}</span><span className="d">{e.cuit ? `CUIT ${e.cuit}` : 'Sin CUIT'}</span></span></button>)}</div></section>
         <section className="panel"><div className="titulo-panel"><h2>Mecánicos</h2><button className="enlace" onClick={() => setMecanico({ i: -1 })}><Plus />Agregar</button></div>
@@ -36,7 +38,7 @@ export default function Ajustes() {
 
 function FormEmpresa({ e, t, cerrar }) {
   const empresas = t.empresas || [];
-  const [f, setF] = useState({ nombre: '', cuit: '', direccion: '', telefono: '', email: '', logoUrl: '', showLogo: false, ...e });
+  const [f, setF] = useState({ nombre: '', cuit: '', direccion: '', telefono: '', email: '', iibb: '', inicio: '', logoUrl: '', showLogo: false, ...e });
   const pon = k => ev => setF({ ...f, [k]: ev.target.value });
   const guardar = lista => guardarTaller({ ...t, empresas: lista });
   const enviar = async ev => {
@@ -49,6 +51,7 @@ function FormEmpresa({ e, t, cerrar }) {
       <Campo etiqueta="Nombre"><input value={f.nombre} onChange={pon('nombre')} required /></Campo>
       <div className="par"><Campo etiqueta="CUIT"><input value={f.cuit} onChange={pon('cuit')} inputMode="numeric" /></Campo><Campo etiqueta="Teléfono"><input type="tel" value={f.telefono} onChange={pon('telefono')} /></Campo></div>
       <Campo etiqueta="Dirección"><input value={f.direccion} onChange={pon('direccion')} /></Campo>
+      <div className="par"><Campo etiqueta="Ingresos Brutos" ayuda="Para la factura"><input value={f.iibb} onChange={pon('iibb')} /></Campo><Campo etiqueta="Inicio de actividades"><input type="date" value={f.inicio} onChange={pon('inicio')} /></Campo></div>
       <Campo etiqueta="Email"><input type="email" value={f.email} onChange={pon('email')} /></Campo>
       <Campo etiqueta="Dirección web del logo"><input value={f.logoUrl} onChange={pon('logoUrl')} /></Campo>
       <label className="interruptor"><input type="checkbox" checked={!!f.showLogo} onChange={ev => setF({ ...f, showLogo: ev.target.checked })} />Imprimir el logo</label>

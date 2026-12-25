@@ -26,6 +26,8 @@ export async function prepararQR(codigos) {
   }
 }
 
+export const qrDe = c => hechos.get(c) || '';
+
 const estilo = f => `*{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}

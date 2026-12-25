@@ -200,7 +200,7 @@ export const codigoDe = (inventory, c) => {
   return esPagina(c) && son.length > 1 ? undefined : son[0];
 };
 
-export const itemsLimpios = items => items.filter(it => it.name?.trim()).map(it => ({ ...(it.id ? { id: it.id } : {}), ...(it.barcode ? { barcode: it.barcode } : {}), name: it.name.trim(), qty: num(it.qty) || 1, cost: num(it.cost) }));
+export const itemsLimpios = items => items.filter(it => it.name?.trim()).map(it => ({ ...(it.id ? { id: it.id } : {}), ...(it.barcode ? { barcode: it.barcode } : {}), ...(num(it.compra) ? { compra: num(it.compra) } : {}), name: it.name.trim(), qty: num(it.qty) || 1, cost: num(it.cost) }));
 
 // Suma renglones a una lista: si el repuesto ya está, sube la cantidad.
 export const juntar = (lista, nuevos) => nuevos.reduce((l, n) => {

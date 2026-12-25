@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { cobrar, facturar, actualizarOrden } from '../nucleo/acciones';
-import { MEDIOS, hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, totalItems, ordenDeOrganismo, itemsLimpios, juntar } from '../nucleo/reglas';
+import { MEDIOS, hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, totalItems, ordenDeOrganismo, itemsLimpios, juntar, esAdmin } from '../nucleo/reglas';
 import { useDato } from '../nucleo/almacen';
 import { Hoja, Campo, Plata } from './piezas';
 import EditorItems from './EditorItems';
 import { ElegirArmado } from './Armados';
 import { vehiculoDe } from '../nucleo/proceso';
 import { hacer, avisar } from './avisos';
+import FacturaArca from './FacturaArca';
+import { useServidor } from '../nucleo/servidor';
 import { armarFactura, condicionDe, leerNumero, tipoPara, CONDICIONES } from '../nucleo/arca';
 
 const texto = n => (n ? String(Math.round(n)) : '');
@@ -38,7 +40,13 @@ function FormCobro({ r, cerrar }) {
 }
 
 export function HojaFactura({ r, ...p }) {
-  return <Hoja {...p} titulo="Cargar factura"><FormFactura r={r} cerrar={p.cerrar} /></Hoja>;
+  const { factura: modo } = useServidor(), admin = esAdmin(useDato('sesion'));
+  return <Hoja {...p} titulo="Factura">{p.abierta && <ElegirFactura r={r} modo={admin && modo} cerrar={p.cerrar} />}</Hoja>;
+}
+// Se decide al abrir: cuando la factura sale, la ventana sigue mostrando el resultado.
+function ElegirFactura({ r, modo, cerrar }) {
+  const [directa, setDirecta] = useState(!!modo && !r.factura);
+  return directa ? <FacturaArca r={r} modo={modo} cerrar={cerrar} aMano={() => setDirecta(false)} /> : <FormFactura r={r} cerrar={cerrar} />;
 }
 function FormFactura({ r, cerrar }) {
   const clients = useDato('clients'), repairs = useDato('repairs');

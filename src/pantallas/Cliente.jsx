@@ -48,7 +48,7 @@ export default function Cliente({ id }) {
 }
 
 function FormCliente({ c, luego }) {
-  const [f, setF] = useState({ name: c.name || '', phone: c.phone || '', email: c.email || '', cuit: c.cuit || '', condicionIva: c.condicionIva || (esOrganismo(c) ? 4 : 5), tipo: esOrganismo(c) ? 'organismo' : 'particular' });
+  const [f, setF] = useState({ name: c.name || '', phone: c.phone || '', email: c.email || '', cuit: c.cuit || '', direccion: c.direccion || '', condicionIva: c.condicionIva || (esOrganismo(c) ? 4 : 5), tipo: esOrganismo(c) ? 'organismo' : 'particular' });
   const pon = k => e => setF({ ...f, [k]: e.target.value });
   return (
     <form className="formulario" onSubmit={async e => { e.preventDefault(); const r = await hacer(() => guardarCliente({ ...(c.id ? { id: c.id } : {}), ...f, name: f.name.trim() }), 'Cliente guardado'); if (r) luego(r); }}>
@@ -56,6 +56,7 @@ function FormCliente({ c, luego }) {
       <Pestanas etiqueta="Tipo de cliente" valor={f.tipo} cambiar={tipo => setF({ ...f, tipo, condicionIva: tipo === 'organismo' ? 4 : 5 })} opciones={[{ id: 'particular', titulo: 'Particular' }, { id: 'organismo', titulo: 'Municipalidad u organismo' }]} />
       <Campo etiqueta="Teléfono"><input type="tel" value={f.phone} onChange={pon('phone')} /></Campo>
       <div className="par"><Campo etiqueta="CUIT o DNI"><input inputMode="numeric" value={f.cuit} onChange={pon('cuit')} /></Campo><Campo etiqueta="Email"><input type="email" value={f.email} onChange={pon('email')} /></Campo></div>
+      <Campo etiqueta="Dirección" ayuda="Sale en la factura"><input value={f.direccion} onChange={pon('direccion')} autoComplete="off" /></Campo>
       <Campo etiqueta="Condición frente al IVA"><select value={f.condicionIva} onChange={e => setF({ ...f, condicionIva: Number(e.target.value) })}>{CONDICIONES.map(x => <option key={x.id} value={x.id}>{x.titulo}</option>)}</select></Campo>
       <button className="btn primario">Guardar cliente</button>
     </form>

@@ -9,7 +9,7 @@ const hash = v => createHash('sha256').update(String(v)).digest();
 const codigo = () => (process.env.TALLER_CODIGO || '').trim();
 // Corto se adivina probando: si tiene menos de 12 caracteres, todo queda apagado.
 export const hayCodigo = () => codigo().length >= 12;
-export const asistenteActivo = () => hayCodigo() && process.env.ASISTENTE === 'si';
+export const asistenteActivo = () => hayCodigo() && process.env.ASISTENTE === 'si' && !!process.env.GEMINI_API_KEY && !!process.env.TAVILY_API_KEY;
 export const modoFactura = () => (hayCodigo() && process.env.ARCA_CUIT && process.env.ARCA_PTO_VTA && process.env.ARCA_CERT && process.env.ARCA_KEY ? (process.env.ARCA_MODO === 'real' ? 'real' : 'prueba') : '');
 
 // Viaja codificado: un encabezado no acepta acentos ni eñes.

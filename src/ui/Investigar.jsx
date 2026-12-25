@@ -56,7 +56,7 @@ function Investigar({ r, auto }) {
         if (p.fuente) fuentes.push(p.fuente);
         if (p.texto || p.fuente) setX({ texto, fuentes: [...fuentes] });
       }, corte.current.signal);
-      const listo = { texto, fuentes, fecha: new Date().toISOString(), cortado: !!fin.cortado };
+      const listo = { texto, fuentes, fecha: new Date().toISOString(), cortado: !!fin.cortado, deMemoria: !!fin.deMemoria };
       setX(listo);
       if (texto) await hacer(() => actualizarOrden(r.id, { investigacion: listo }), 'Quedó guardado en la orden');
     } catch (e2) {
@@ -76,7 +76,7 @@ function Investigar({ r, auto }) {
       </form>
       {err && <div className="alerta mal" role="alert">{err}</div>}
       {corre && !x && <p className="suave" role="status">Buscando y leyendo páginas. Puede tardar un par de minutos.</p>}
-      {x && <>{x.fecha && <p className="suave chica">Investigado el {fechaCorta(x.fecha)}</p>}<Texto t={x.texto} />{x.cortado && <p className="suave chica">Quedó incompleto.</p>}<Fuentes l={x.fuentes || []} />{!corre && <p className="suave chica">Lo arma una inteligencia artificial y puede equivocarse. Medí antes de cambiar una pieza.</p>}</>}
+      {x && <>{x.fecha && <p className="suave chica">Investigado el {fechaCorta(x.fecha)}</p>}<Texto t={x.texto} />{x.cortado && <p className="suave chica">Quedó incompleto.</p>}{x.deMemoria && <p className="alerta">No se pudo buscar en internet: esto lo contestó de memoria.</p>}<Fuentes l={x.fuentes || []} />{!corre && <p className="suave chica">Lo arma una inteligencia artificial y puede equivocarse. Medí antes de cambiar una pieza.</p>}</>}
     </div>
   );
 }

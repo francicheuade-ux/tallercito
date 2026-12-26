@@ -47,6 +47,7 @@ export function Pestanas({ opciones, valor, cambiar, etiqueta }) {
 }
 
 // Ventana sobre la pantalla: desde abajo en el celular, centrada en la compu.
+// El aviso de cierre puede llegar tarde: si ya se volvió a abrir, no cuenta.
 // En el teléfono la hoja se cierra arrastrándola desde el título, como las del sistema.
 // Solo desde ahí: así no se pierde lo escrito por un movimiento de más.
 function arrastrar(e, cerrar) {
@@ -78,7 +79,7 @@ export function Hoja({ abierta, cerrar, titulo, children, ancha }) {
     if (!abierta && d.open) d.close();
   }, [abierta]);
   return (
-    <dialog ref={ref} className={`hoja ${ancha ? 'ancha' : ''}`} aria-label={titulo} onClose={e => { if (e.target === ref.current) cerrar(); }} onCancel={e => { if (e.target !== ref.current) e.stopPropagation(); }}
+    <dialog ref={ref} className={`hoja ${ancha ? 'ancha' : ''}`} aria-label={titulo} onClose={e => { if (e.target === ref.current && !ref.current.open) cerrar(); }} onCancel={e => { if (e.target !== ref.current) e.stopPropagation(); }}
       onPointerDown={e => { if (e.target === ref.current) cerrar(); }}>
       {abierta && (
         <div className="hoja-cuerpo">

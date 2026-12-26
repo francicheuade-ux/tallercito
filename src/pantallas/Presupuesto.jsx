@@ -12,7 +12,7 @@ import Adjuntos from '../ui/Adjuntos';
 import PanelAprobar from '../ui/PanelAprobar';
 import { avisar } from '../ui/avisos';
 import { ir, reemplazar } from '../ui/ruta';
-import { Renglones } from './Orden';
+import Renglones from '../ui/Renglones';
 
 export default function Presupuesto({ id }) {
   const b = useDato('budgets').find(x => x.id === id);

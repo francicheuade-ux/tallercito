@@ -611,7 +611,14 @@ button.fila:hover{background:#FAFBFC}
 
 /* Qué se le hizo a un auto */
 .antes{list-style:none} .antes li{border-top:1px solid var(--linea)} .antes li:first-child{border-top:0}
-.antes li>*{display:grid;gap:3px;width:100%;text-align:left;padding:11px 0;min-height:48px} .antes b{font-weight:600;font-size:17px;line-height:1.3;white-space:pre-line} .antes span{color:var(--suave);overflow-wrap:anywhere} .antes .cuando{font-size:14px}
+.antes button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;min-height:48px} .antes button>span{flex:1;min-width:0;display:grid;gap:3px} .antes svg{flex-shrink:0;color:var(--tenue)}
+.antes b{color:var(--tinta);font-weight:600;font-size:17px;line-height:1.3;white-space:pre-line} .antes span{color:var(--suave);overflow-wrap:anywhere} .antes .cuando{font-size:14px}
+.volver-lista{min-height:44px;margin-left:-6px}
+.detalle-orden{display:grid;gap:14px;overflow-wrap:anywhere} .detalle-orden h3{font-size:20px;line-height:1.25;white-space:pre-line} .detalle-orden header p{margin-top:4px}
+.detalle-orden section{border-top:1px solid var(--linea);padding-top:12px;display:grid;gap:4px} .detalle-orden h4{font-size:15px;font-weight:600} .detalle-orden section>p{white-space:pre-line}
+.detalle-orden ul{list-style:none;display:grid;gap:6px} .detalle-orden li{display:flex;gap:8px} .detalle-orden li svg{flex-shrink:0;width:18px;height:18px;margin-top:3px;color:var(--suave)} .detalle-orden li.ok svg{color:var(--verde)}
+@media(min-width:1100px){.hoja:has(.historial.juntos){width:940px} .historial.juntos{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;align-items:start} .historial.juntos>div+div{position:sticky;top:18px}
+  .juntos .antes button{padding-inline:12px;border-radius:12px} .juntos .antes button[aria-current]{background:var(--azul-fondo)} .juntos .antes{margin-inline:-12px}}
 .editor.corto .editor-campos.pila{grid-template-columns:minmax(0,1fr);max-width:620px} .editor.corto .editor-campos>:nth-child(3){grid-column:auto;grid-row:auto}
 .mec-repuestos>div{align-items:center}
 /* Con el dedo, nada mide menos de 44. */

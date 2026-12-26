@@ -7,7 +7,7 @@ import { abiertaDe, historialDe, horasTxt, minutosDe, vehiculoDe } from '../nucl
 import { aFecha, codigoDe, descripcionVehiculo, formatearPatente, normalizarPatente } from '../nucleo/reglas';
 import { useMecanicos } from '../ui/PanelesOrden';
 import { BotonHablar } from '../ui/Hablar';
-import Antes from '../ui/Antes';
+import Historial from '../ui/Historial';
 import DelTaller from '../ui/DelTaller';
 import Adjuntos from '../ui/Adjuntos';
 import { Boton, Campo, Confirmar, Hoja, Patente, Vacio } from '../ui/piezas';
@@ -18,7 +18,7 @@ const Escaner = lazy(() => import('../ui/Escaner'));
 // Si nadie toca la tablet, vuelve a preguntar quién es: así nadie anota con el nombre de otro.
 const QUIETO = 10 * 60000;
 
-// Pantalla del taller: botones grandes, sin precios ni caja. Cada uno toca su nombre y sigue.
+// Pantalla del taller: botones grandes, sin caja. Los precios del historial se ven solo si se prende en Ajustes. Cada uno toca su nombre y sigue.
 export default function Mecanico() {
   const yo = useDato('mecanico'), repairs = useDato('repairs'), nombres = useMecanicos();
   const { pantalla, id } = useRuta();
@@ -76,6 +76,7 @@ function Quienes({ nombres, repairs }) {
 
 // Se escaneó un auto sin orden abierta: qué se le hizo antes y un solo botón para arrancar.
 function Empezar({ placa, yo, cerrar }) {
+  const precios = !!useDato('config').tallerConfig?.mecanicoPrecios;
   const repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const v = vehicles.find(x => normalizarPatente(x.plate) === placa), hechas = placa ? historialDe(v || { plate: placa }, repairs, vehicles) : [];
   const nombre = (v && descripcionVehiculo(v)) || hechas[0]?.vehicle || '', [texto, setTexto] = useState(nombre), [ver, setVer] = useState(false);
@@ -85,7 +86,7 @@ function Empezar({ placa, yo, cerrar }) {
       {!v && !nombre && <Campo etiqueta="¿Qué auto es?" ayuda="Si no sabés, dejalo vacío."><input value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ford Ranger 2020" autoComplete="off" /></Campo>}
       <Boton className="btn primario grande" alTocar={async () => { const id = await empezarAuto(placa, texto, yo); cerrar(); ir('orden', id); }} exito="Listo, arrancaste"><Play />Empezar a trabajar</Boton>
       {hechas.length > 0 && <button type="button" className="btn" aria-expanded={ver} onClick={() => setVer(!ver)}><History />{ver ? 'Ocultar historial' : `Ver historial (${hechas.length})`}</button>}
-      {ver && <Antes hechas={hechas} tope={Infinity} />}
+      {ver && <Historial hechas={hechas} precios={precios} />}
     </form>
   );
 }
@@ -145,6 +146,7 @@ function Tarjeta({ r, yo }) {
 }
 
 function Auto({ r, yo, escanear }) {
+  const precios = !!useDato('config').tallerConfig?.mecanicoPrecios;
   const [fin, setFin] = useState(false), [quitar, setQuitar] = useState(null);
   const repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const ficha = vehiculoDe(r, vehicles) || (r.plate ? { plate: r.plate } : null), antes = ficha ? historialDe(ficha, repairs, vehicles).filter(x => x.id !== r.id) : [];
@@ -171,7 +173,7 @@ function Auto({ r, yo, escanear }) {
             {tareas.length > 0 && <div className="tareas">{tareas.map((t, i) => <div key={i}><label><input type="checkbox" checked={!!t.ok} onChange={() => tildar(i)} /><span>{t.t}</span></label></div>)}</div>}
           </section>
           <DelTaller r={r} />
-          {antes.length > 0 && <section className="panel"><h2>Qué se le hizo antes</h2><Antes hechas={antes} tope={Infinity} /></section>}
+          {antes.length > 0 && <section className="panel"><h2>Qué se le hizo antes</h2><Historial hechas={antes} precios={precios} /></section>}
         </div>
         <div className="pila">
           <Adjuntos id={r.id} titulo="Fotos" />

@@ -16,7 +16,7 @@ async function abrirPdf(f) {
 }
 
 // Fotos (y PDF, si se permite) guardados junto a una orden o un presupuesto.
-export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar }) {
+export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar, soloVer }) {
   const [fotos, setFotos] = useState([]);
   const [ver, setVer] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
@@ -47,18 +47,19 @@ export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar }) {
     } catch (e) { console.error(e); avisar('El navegador no dejó pegar. Guardá la imagen y subila con el clip.', 'error'); }
   };
   const acepta = a => a.type.startsWith('image/') || (pdf && a.type === 'application/pdf');
+  if (soloVer && !fotos.length) return null;
   return (
-    <section className="panel" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const l = [...e.dataTransfer.files].filter(acepta); if (l.length) subir(l); }}>
-      <h2>{titulo}</h2>
+    <section className={soloVer ? '' : 'panel'} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (soloVer) return; const l = [...e.dataTransfer.files].filter(acepta); if (l.length) subir(l); }}>
+      {soloVer ? <h4>{titulo}</h4> : <h2>{titulo}</h2>}
       <div className="fotos">
         {fotos.map(f => (esPdf(f)
-          ? <button key={f.id} onClick={() => setVer(f)} aria-label="PDF adjunto"><span style={{ display: 'grid', justifyItems: 'center' }}><FileText />PDF</span></button>
-          : <button key={f.id} onClick={() => setVer(f)}><img src={f.data} alt="Foto adjunta" loading="lazy" /></button>))}
-        <label>{subiendo ? <span className="chica">Subiendo…</span> : pdf ? <Paperclip aria-hidden /> : <Camera aria-hidden />}<input className="oculto" type="file" accept={pdf ? 'image/*,application/pdf' : 'image/*'} multiple disabled={subiendo} onChange={e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) subir(l); }} aria-label={`Agregar: ${titulo}`} /></label>
+          ? <button type="button" key={f.id} onClick={() => setVer(f)} aria-label="PDF adjunto"><span style={{ display: 'grid', justifyItems: 'center' }}><FileText />PDF</span></button>
+          : <button type="button" key={f.id} onClick={() => setVer(f)}><img src={f.data} alt="Foto adjunta" loading="lazy" /></button>))}
+        {!soloVer && <label>{subiendo ? <span className="chica">Subiendo…</span> : pdf ? <Paperclip aria-hidden /> : <Camera aria-hidden />}<input className="oculto" type="file" accept={pdf ? 'image/*,application/pdf' : 'image/*'} multiple disabled={subiendo} onChange={e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) subir(l); }} aria-label={`Agregar: ${titulo}`} /></label>}
       </div>
       {pegar && navigator.clipboard?.read && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={subiendo} onClick={pegarImagen}><ClipboardPaste />Pegar imagen copiada</button>}
       <Hoja abierta={!!ver} cerrar={() => setVer(null)} titulo="Adjunto" ancha>
-        {ver && <>{esPdf(ver) ? <button className="btn" onClick={() => abrirPdf(ver)}><FileText />Abrir PDF</button> : <img className="foto-grande" src={ver.data} alt="Foto adjunta" />}<Boton className="enlace rojo" alTocar={() => borrar('photos', ver.id)} exito="Archivo borrado" luego={() => { setVer(null); cargar(); }}><Trash2 />Borrar archivo</Boton></>}
+        {ver && <>{esPdf(ver) ? <button className="btn" onClick={() => abrirPdf(ver)}><FileText />Abrir PDF</button> : <img className="foto-grande" src={ver.data} alt="Foto adjunta" />}{!soloVer && <Boton className="enlace rojo" alTocar={() => borrar('photos', ver.id)} exito="Archivo borrado" luego={() => { setVer(null); cargar(); }}><Trash2 />Borrar archivo</Boton>}</>}
       </Hoja>
     </section>
   );

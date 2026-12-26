@@ -77,6 +77,17 @@ export function rendimiento({ repairs, inventory, mecanicos, mes }) {
 export const mensajePedido = (proveedor, items) => mensaje('pedido', { proveedor, lista: items.map(p => `• ${p.pedir} × ${p.name}${p.barcode ? ` (${p.barcode})` : ''}`).join('\n') });
 export { plata };
 
+export const kmDe = r => { const n = Number(String(r.km || '').replace(/\D/g, '')); return n ? `${n.toLocaleString('es-AR')} km` : ''; };
+// "Pablo, 1 h 20 min". Las horas corregidas al entregar valen más que las del reloj.
+export function quienesTrabajaron(r) {
+  const por = new Map();
+  (r.tiempos || []).forEach(t => por.set(t.quien, (por.get(t.quien) || 0) + minutos(t)));
+  if (r.mecanico && !por.has(r.mecanico)) por.set(r.mecanico, 0);
+  const l = [...por], con = (n, m) => (m >= 1 ? `${n}, ${horasTxt(m)}` : n);
+  if (r.horas > 0) return l.length === 1 ? [con(l[0][0], r.horas * 60)] : [...l.map(([n]) => n), `En total, ${horasTxt(r.horas * 60)}`];
+  return l.map(([n, m]) => con(n, m));
+}
+
 // Un trabajo contado en dos renglones, aunque se haya anotado poquito.
 export function queSeHizo(r) {
   const hechas = (r.tareas || []).filter(t => t.ok).map(t => t.t), repuestos = [...(r.partsUsed || []).map(p => p.name), ...(r.extras || []).map(e => e.desc)].filter(Boolean);

@@ -3,7 +3,7 @@ import { useDato } from '../nucleo/almacen';
 import { guardarVehiculo } from '../nucleo/acciones';
 import { descripcionVehiculo, fechaCorta, formatearPatente, hoyISO, normalizarPatente } from '../nucleo/reglas';
 import { Hoja, Campo } from './piezas';
-import Antes from './Antes';
+import Historial from './Historial';
 import { hacer, avisar } from './avisos';
 import { ir } from './ruta';
 import { intervalo, proximoService } from '../nucleo/service';
@@ -27,16 +27,16 @@ function Cuerpo({ v, cerrar, alIr }) {
   const pendientes = hechas[0] ? hallazgos(hechas[0]) : [];
   const abrir = (...ruta) => { cerrar(); alIr?.(); ir(...ruta); };
   return (
-    <div className="formulario">
+    <Historial hechas={hechas} precios doble alAbrir={r => abrir('orden', r.id)}>{lista => <div className="formulario">
       <p className="suave">{[formatearPatente(v.plate), v.clientName, v.km && kmTxt(v.km), v.interno && `interno ${v.interno}`, v.dependencia].filter(Boolean).join(', ')}</p>
       {(v.chasis || v.motor || v.notas) && <p className="nota-caja" style={{ overflowWrap: 'anywhere' }}>{[v.chasis && `Chasis ${v.chasis}`, v.motor && `Motor ${v.motor}`, v.notas].filter(Boolean).join('\n')}</p>}
       {toca && <div className={toca.fecha <= hoyISO() ? 'alerta' : 'alerta calma'}>{toca.que || 'Service'}: {toca.fecha <= hoyISO() ? 'le tocaba' : 'le toca'} el {fechaCorta(toca.fecha)}{toca.km ? ` o a los ${kmTxt(toca.km)}` : ''}.</div>}
       {pendientes.length > 0 && <div><h3 className="grupo-titulo">Se le encontró en la última visita</h3><p>{pendientes.map(textoHallazgo).join('. ')}</p></div>}
       <div><h3 className="grupo-titulo">Historial</h3>
-        {hechas.length ? <Antes hechas={hechas} tope={Infinity} precios alAbrir={r => abrir('orden', r.id)} /> : <p className="suave">Todavía no tiene trabajos.</p>}</div>
+        {hechas.length ? lista : <p className="suave">Todavía no tiene trabajos.</p>}</div>
       <button type="button" className="btn primario" onClick={() => abrir('orden', 'nueva', v.plate || '')} disabled={!v.plate}>Anotar un trabajo</button>
       <button type="button" className="btn" onClick={() => setEditar(true)}>Editar datos</button>
-    </div>
+    </div>}</Historial>
   );
 }
 

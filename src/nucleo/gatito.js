@@ -42,7 +42,8 @@ export async function abrir(aparato) {
       const v = new Uint8Array(e.target.value.buffer, e.target.value.byteOffset, e.target.value.byteLength);
       if (v[0] !== 0x51 || v[1] !== 0x78) return;
       if (v[2] === 0xae) pausa = v[6] === 0x10; // Memoria llena: hay que esperarla.
-      if (v[2] === 0xa3) { contestar?.(v[6]); contestar = null; }
+      // Según el modelo, la pausa también llega como estado.
+      if (v[2] === 0xa3) { pausa = v[6] === 0x10; if (!pausa) { contestar?.(v[6]); contestar = null; } }
     });
     await oye.startNotifications();
     const mandar = async d => {
@@ -74,8 +75,10 @@ export async function abrir(aparato) {
         await revisar(3);
         const fin = new Promise(ok => { contestar = ok; });
         await mandar(tira(dibujo));
-        // Contesta recién cuando terminó. Si se quedó sin papel a mitad de camino, lo dice acá.
-        const e = await Promise.race([fin, espera(30000).then(() => null)]), p = e && PROBLEMAS.slice(0, 3).find(([b]) => e & b);
+        // Contesta cuando terminó, o que sigue ocupada (0x80). Si se quedó sin papel a mitad de camino, lo dice acá.
+        let e = await Promise.race([fin, espera(6000).then(() => null)]);
+        for (let n = 0; n < 40 && e !== null && e & 0x80; n++) { await espera(400); e = await preguntar(2500); }
+        const p = e && PROBLEMAS.slice(0, 3).find(([b]) => e & b);
         if (p) throw new Error(`${p[1]} Puede haber salido una parte.`);
       },
     };

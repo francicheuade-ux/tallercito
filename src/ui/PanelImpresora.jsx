@@ -21,7 +21,7 @@ export default function PanelImpresora() {
         <>
           <p className="suave" style={{ marginBottom: 12 }}>{DICE[equipo]}</p>
           {i.error && <div className="alerta" style={{ marginBottom: 12 }}>{i.error}</div>}
-          {hayBluetooth() ? <><Boton className="btn" alTocar={conectar}><Bluetooth />Conectar la impresora a este equipo</Boton><p className="suave chica" style={{ marginTop: 10 }}>Prendé la impresora y elegila de la lista. Suele llamarse GB03, MX10 o X6.</p></>
+          {hayBluetooth() ? <><Boton className="btn" alTocar={conectar}><Bluetooth />Conectar la impresora a este equipo</Boton><p className="suave chica" style={{ marginTop: 10 }}>Prendé la impresora y elegila de la lista. Aparece con el nombre del modelo, por ejemplo MX11.</p></>
             : <p className="suave chica">Para conectarla, abrí la app con Chrome en una compu o en un Android. El iPhone no deja usar Bluetooth desde una página.</p>}
         </>
       ) : (

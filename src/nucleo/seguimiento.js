@@ -1,16 +1,16 @@
 // El camino de cada trabajo de un organismo, desde que se manda el presupuesto hasta que se cobra,
-// y cuándo conviene reclamar. Los plazos son días sin novedades.
+// y cuándo conviene reclamar. Los plazos, en días sin novedades, se cambian en Ajustes.
+import { dias as plazo, mensaje } from './config';
 import { aFecha, diasDesde, esOrganismo, etapaDe, formatearPatente, ordenDeOrganismo, plata, saldoDe, totalACobrar, totalDe } from './reglas';
 
 export const PASOS = {
-  esperando: { titulo: 'Esperando orden', tipo: 'enviado', plazo: 15 },
-  empezar: { titulo: 'Para empezar', tipo: 'oc', plazo: 3 },
-  taller: { titulo: 'En el taller', tipo: 'trabajo', plazo: Infinity },
-  facturar: { titulo: 'Para facturar', tipo: 'ambar', plazo: 1 },
-  cobrar: { titulo: 'Sin cobrar', tipo: 'rojo', plazo: 30 },
-  cobrada: { titulo: 'Cobrada', tipo: 'cobrado', plazo: Infinity },
+  esperando: { titulo: 'Esperando orden', tipo: 'enviado' },
+  empezar: { titulo: 'Para empezar', tipo: 'oc' },
+  taller: { titulo: 'En el taller', tipo: 'trabajo' },
+  facturar: { titulo: 'Para facturar', tipo: 'ambar' },
+  cobrar: { titulo: 'Sin cobrar', tipo: 'rojo' },
+  cobrada: { titulo: 'Cobrada', tipo: 'cobrado' },
 };
-const SILENCIO = 7; // Después de reclamar, no vuelve a avisar por una semana.
 
 const pasoDe = r => (r.paymentStatus === 'pagado' ? 'cobrada' : r.factura ? 'cobrar' : ['listo', 'entregado'].includes(r.status) ? 'facturar' : 'taller');
 const desdeDe = (paso, b, r) => ({
@@ -28,7 +28,7 @@ function fila(b, r) {
     monto: r ? (paso === 'cobrada' ? totalACobrar(r) : saldoDe(r)) : oc?.monto || totalDe(b),
     // Un trabajo en el taller se abre en su orden; antes de eso, en el presupuesto.
     ruta: r ? ['orden', r.id] : ['presupuesto', b.id],
-    avisar: dias >= PASOS[paso].plazo && (!reclamo || diasDesde(reclamo) >= SILENCIO),
+    avisar: dias >= plazo(paso) && (!reclamo || diasDesde(reclamo) >= plazo('silencio')),
   };
 }
 
@@ -43,7 +43,7 @@ export function trabajosOrganismo({ budgets, repairs, clients }) {
     if (!r && !['enviado', 'oc'].includes(etapaDe(b))) return;
     l.push(fila(b, r));
   });
-  repairs.forEach(r => { if (!usadas.has(r.id) && ordenDeOrganismo(r, clients)) l.push(fila(null, r)); });
+  repairs.forEach(r => { if (!r.historico && !usadas.has(r.id) && ordenDeOrganismo(r, clients)) l.push(fila(null, r)); });
   return l.sort((a, b) => aFecha(b.desde) - aFecha(a.desde));
 }
 
@@ -62,8 +62,8 @@ export const textoAviso = o => ({
 
 export const mensajeReclamo = o => {
   const auto = `${o.x.vehicle || 'vehículo'}${o.x.plate ? ` (${formatearPatente(o.x.plate)})` : ''}${o.x.interno ? `, interno ${o.x.interno}` : ''}`;
-  if (o.paso === 'esperando') return `Hola, ¿cómo va? Les consulto por el presupuesto ${Number(o.b.budgetNumber) || ''} del ${auto} por ${plata(o.monto)}. ¿Tienen novedades de la orden de compra? Gracias.`;
-  return `Hola, ¿cómo va? Les consulto por el pago de la ${o.r.factura.tipo} ${o.r.factura.numero} del ${auto}${o.oc?.numero ? `, orden de compra ${o.oc.numero}` : ''}, por ${plata(o.monto)}. ¿Tienen fecha estimada? Gracias.`;
+  if (o.paso === 'esperando') return mensaje('reclamoOC', { numero: Number(o.b.budgetNumber) || '', auto, total: plata(o.monto) });
+  return mensaje('reclamoPago', { factura: `${o.r.factura.tipo} ${o.r.factura.numero}`, auto, orden: o.oc?.numero ? `orden de compra ${o.oc.numero}` : '', total: plata(o.monto) });
 };
 export const sePuedeReclamar = o => ['esperando', 'cobrar'].includes(o.paso);
 

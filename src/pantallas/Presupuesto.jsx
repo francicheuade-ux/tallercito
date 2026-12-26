@@ -3,6 +3,7 @@ import { Copy, FolderOpen, MessageCircle, Pencil, Printer, Trash2 } from 'lucide
 import { useDato } from '../nucleo/almacen';
 import { duplicarPresupuesto, borrarPresupuesto, pasarATaller } from '../nucleo/acciones';
 import { ETAPAS, etapaDe, totalDe, plata, fechaLarga, esOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, fechaCorta } from '../nucleo/reglas';
+import { mensaje } from '../nucleo/config';
 import { imprimirPresupuesto } from '../nucleo/imprimir';
 import { Cabecera, Patente, Boton, Confirmar, Vacio } from '../ui/piezas';
 import HojaOC from '../ui/HojaOC';
@@ -28,7 +29,7 @@ export default function Presupuesto({ id }) {
   const tel = cliente?.phone || b.clientPhone;
   const dif = b.oc?.monto ? b.oc.monto - total : 0;
   const cerrar = () => setHoja('');
-  const texto = `Hola, te paso el presupuesto de ${empresa.nombre}:\n${b.vehicle}${b.plate ? ` (${formatearPatente(b.plate)})` : ''}\n${b.description || ''}\nTotal: ${plata(total)}`;
+  const texto = mensaje('presupuesto', { taller: empresa.nombre, auto: b.vehicle, patente: formatearPatente(b.plate), trabajo: b.description, total: plata(total) });
   const alTaller = <Boton className="btn primario" alTocar={() => pasarATaller(b)} exito="Orden abierta" luego={o => ir('orden', o)}>Pasar al taller</Boton>;
 
   return (

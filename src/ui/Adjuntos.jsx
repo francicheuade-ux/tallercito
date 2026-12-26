@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, ClipboardPaste, FileText, Trash2, Paperclip } from 'lucide-react';
 import { leerFotos } from '../nucleo/almacen';
 import { guardarFoto, borrar } from '../nucleo/acciones';
+import { enInicio, entregar } from '../nucleo/archivo';
 import { achicarFoto, leerPdf } from '../nucleo/fotos';
 import { Hoja, Boton } from './piezas';
 import { avisar, hacer } from './avisos';
 
 const esPdf = f => f.data.startsWith('data:application/pdf');
 async function abrirPdf(f) {
+  if (enInicio()) { await entregar(new File([await (await fetch(f.data)).blob()], 'Adjunto.pdf', { type: 'application/pdf' })); return; }
   const w = window.open('', '_blank');
   if (!w) { avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error'); return; }
   w.location = URL.createObjectURL(await (await fetch(f.data)).blob());

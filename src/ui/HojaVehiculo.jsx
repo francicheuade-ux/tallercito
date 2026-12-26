@@ -26,11 +26,12 @@ function Cuerpo({ v, cerrar }) {
   const abrir = (...ruta) => { cerrar(); ir(...ruta); };
   return (
     <div className="formulario">
-      <p className="suave">{[formatearPatente(v.plate), v.clientName, v.km && kmTxt(v.km), v.interno && `interno ${v.interno}`].filter(Boolean).join(', ')}</p>
-      {toca && <div className={toca.fecha <= hoyISO() ? 'alerta' : 'alerta calma'}>{toca.que || 'Service'}: {toca.fecha <= hoyISO() ? 'le tocaba' : 'le toca'} el {fechaCorta(toca.fecha)} de {toca.fecha.slice(0, 4)}{toca.km ? ` o a los ${kmTxt(toca.km)}` : ''}.</div>}
+      <p className="suave">{[formatearPatente(v.plate), v.clientName, v.km && kmTxt(v.km), v.interno && `interno ${v.interno}`, v.dependencia].filter(Boolean).join(', ')}</p>
+      {(v.chasis || v.motor || v.notas) && <p className="nota-caja" style={{ overflowWrap: 'anywhere' }}>{[v.chasis && `Chasis ${v.chasis}`, v.motor && `Motor ${v.motor}`, v.notas].filter(Boolean).join('\n')}</p>}
+      {toca && <div className={toca.fecha <= hoyISO() ? 'alerta' : 'alerta calma'}>{toca.que || 'Service'}: {toca.fecha <= hoyISO() ? 'le tocaba' : 'le toca'} el {fechaCorta(toca.fecha)}{toca.km ? ` o a los ${kmTxt(toca.km)}` : ''}.</div>}
       {pendientes.length > 0 && <div><h3 className="grupo-titulo">Se le encontró en la última visita</h3><p>{pendientes.map(textoHallazgo).join('. ')}</p></div>}
       <div><h3 className="grupo-titulo">Historial</h3>
-        {hechas.length ? <div className="lista">{hechas.map(r => <button type="button" className="fila" key={r.id} onClick={() => abrir('orden', r.id)}><span className="medio"><span className="t">{r.description || 'Sin detalle'}</span><span className="d">{[`${fechaCorta(r.date)} de ${aFecha(r.date).getFullYear()}`, r.km && kmTxt(r.km), estadoDe(r).paso].filter(Boolean).join(', ')}</span></span><span className="fin">{plata(totalACobrar(r))}</span></button>)}</div> : <p className="suave">Todavía no tiene trabajos.</p>}</div>
+        {hechas.length ? <div className="lista">{hechas.map(r => <button type="button" className="fila" key={r.id} onClick={() => abrir('orden', r.id)}><span className="medio"><span className="t">{r.description || 'Sin detalle'}</span><span className="d">{[fechaCorta(r.date), r.km && kmTxt(r.km), estadoDe(r).paso].filter(Boolean).join(', ')}</span></span><span className="fin">{plata(totalACobrar(r))}</span></button>)}</div> : <p className="suave">Todavía no tiene trabajos.</p>}</div>
       <button type="button" className="btn primario" onClick={() => abrir('orden', 'nueva', v.plate || '')} disabled={!v.plate}>Abrir orden</button>
       <button type="button" className="btn" onClick={() => setEditar(true)}>Editar datos</button>
     </div>
@@ -39,7 +40,7 @@ function Cuerpo({ v, cerrar }) {
 
 function Form({ v, cerrar }) {
   const clients = useDato('clients'), vehicles = useDato('vehicles');
-  const [f, setF] = useState({ plate: v.plate || '', make: v.make || '', model: v.model || '', year: v.year || '', km: v.km || '', interno: v.interno || '', dependencia: v.dependencia || '', clientId: v.clientId || '' });
+  const [f, setF] = useState({ plate: v.plate || '', make: v.make || '', model: v.model || '', year: v.year || '', km: v.km || '', interno: v.interno || '', dependencia: v.dependencia || '', chasis: v.chasis || '', motor: v.motor || '', notas: v.notas || '', clientId: v.clientId || '' });
   const campo = (k, extra) => <input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} {...extra} />;
   const enviar = async e => {
     e.preventDefault();
@@ -55,6 +56,8 @@ function Form({ v, cerrar }) {
       <Campo etiqueta="Kilómetros">{campo('km', { inputMode: 'numeric' })}</Campo>
       <Campo etiqueta="Cliente"><select value={f.clientId} onChange={e => setF({ ...f, clientId: e.target.value })}><option value="">Sin cliente</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Campo>
       <div className="par"><Campo etiqueta="N.º de interno">{campo('interno')}</Campo><Campo etiqueta="Dependencia">{campo('dependencia')}</Campo></div>
+      <div className="par"><Campo etiqueta="N.º de chasis">{campo('chasis', { autoCapitalize: 'characters', autoComplete: 'off' })}</Campo><Campo etiqueta="N.º de motor">{campo('motor', { autoCapitalize: 'characters', autoComplete: 'off' })}</Campo></div>
+      <Campo etiqueta="Notas">{campo('notas')}</Campo>
       <button className="btn primario">Guardar</button>
     </form>
   );

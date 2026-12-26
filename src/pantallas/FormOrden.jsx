@@ -10,9 +10,9 @@ import { baseDe } from '../nucleo/trabajos';
 import { hallazgos, textoHallazgo } from '../nucleo/proceso';
 import { escanear, hacer, avisar } from '../ui/avisos';
 import { reemplazar, useCompu } from '../ui/ruta';
+import { lista } from '../nucleo/config';
 import { verPresupuesto } from '../nucleo/imprimir';
 
-const FRECUENTES = ['Electricidad', 'Ruido', 'Pérdida', 'Diagnóstico'];
 
 // desde: una patente, un turno (t:id) o una orden con cosas para presupuestar (o:id).
 export default function FormOrden({ tipo, id, patente: desde = '' }) {
@@ -168,7 +168,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
 
         <section className="panel formulario">
           <Campo etiqueta={esOrden ? '¿Qué hay que hacer?' : '¿Qué incluye?'} error={err.description}><textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Patina el embrague en cuarta y quinta" /></Campo>
-          {!f.description && <div className="opciones">{FRECUENTES.map(x => <button type="button" key={x} onClick={() => set({ description: x })}>{x}</button>)}</div>}
+          {!f.description && <div className="opciones">{lista('frecuentes').map(x => <button type="button" key={x} onClick={() => set({ description: x })}>{x}</button>)}</div>}
           <ElegirArmado vehiculo={vehiculo || auto} puestos={vigentes.map(a => a.id)} alElegir={a => { setConPrecio(true); setArmados(l => [...l.filter(x => x.id !== a.id), a]); set({ items: juntar(f.items, a.items), laborCost: num(f.laborCost) + a.laborCost, description: f.description.includes(a.description) ? f.description : [f.description.trim(), a.description].filter(Boolean).join('\n') }); }} />
           {!conPrecio && <button type="button" className="btn gris" onClick={() => setConPrecio(true)}><Plus />Repuestos y precio</button>}
           {conPrecio && (

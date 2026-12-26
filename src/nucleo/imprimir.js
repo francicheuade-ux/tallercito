@@ -1,3 +1,6 @@
+import { avisar } from '../ui/avisos';
+import { enInicio, entregar, nombreArchivo } from './archivo';
+import { condiciones, presupuestoCfg } from './config';
 import { partesInforme } from './informe';
 import { plata, formatearPatente, aFecha, totalDe, numeroOrden } from './reglas';
 
@@ -40,17 +43,24 @@ const datosAuto = x => `<div class="datos">
   ${x.km ? `<div><span>Kilómetros</span><b>${esc(x.km)}</b></div>` : ''}
 </div>`;
 
-const tabla = (x, conPrecio) => {
+const tabla = (x, conPrecio, cfg = presupuestoCfg()) => {
   const items = [...(x.partsUsed || []), ...(x.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }))];
   const mano = Number(x.laborCost) || 0;
   if (!items.length && !mano) return '';
   const fila = (n, q, p, t) => `<tr><td>${esc(n)}</td><td class="n">${esc(q)}</td>${conPrecio ? `<td class="n">${p}</td><td class="n">${t}</td>` : ''}</tr>`;
   return `<table><thead><tr><th>Detalle</th><th class="n">Cant.</th>${conPrecio ? '<th class="n">Precio</th><th class="n">Importe</th>' : ''}</tr></thead><tbody>
-${items.map(it => fila(it.name, it.qty, ...(Number(it.cost) ? [plata(it.cost), plata(it.cost * (Number(it.qty) || 0))] : ['', '']))).join('')}${mano ? fila('Mano de obra', '', '', plata(mano)) : ''}</tbody></table>`;
+${items.map(it => fila(it.name, it.qty, ...(Number(it.cost) ? [plata(it.cost), plata(it.cost * (Number(it.qty) || 0))] : ['', '']))).join('')}${mano ? fila(cfg.mano, '', '', plata(mano)) : ''}</tbody></table>`;
 };
 
 const abrir = (titulo, cuerpo) => abrirHoja(titulo, ESTILO, cuerpo);
+async function comoArchivo(titulo, estilo, cuerpo) {
+  try {
+    const { pdfDeHoja } = await import('./hojaPdf');
+    await entregar(new File([await pdfDeHoja(titulo, estilo, cuerpo)], `${nombreArchivo(titulo)}.pdf`, { type: 'application/pdf' }));
+  } catch (e) { console.error(e); avisar('No se pudo armar el PDF. Probá de nuevo.', 'error'); }
+}
 export function abrirHoja(titulo, estilo, cuerpo) {
+  if (enInicio()) { comoArchivo(titulo, estilo, cuerpo); return true; }
   const w = window.open('', '_blank');
   if (!w) return false;
   w.document.write(`<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(titulo)}</title><style>${estilo}</style></head><body>${cuerpo}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
@@ -59,15 +69,16 @@ export function abrirHoja(titulo, estilo, cuerpo) {
 }
 
 const tituloPresupuesto = b => (b.budgetNumber ? `Presupuesto N.º ${b.budgetNumber}` : 'Presupuesto');
-const cuerpoPresupuesto = (b, empresa) => `${encabezado(empresa, tituloPresupuesto(b), b.date || b.createdAt)}${datosAuto(b)}
-${b.description ? `<p class="desc">${esc(b.description)}</p>` : ''}${tabla(b, b.showDetail !== false)}
+const cuerpoPresupuesto = (b, empresa, c) => `<style>header,.total,th{border-color:${c.color}}.doc strong,h1{color:${c.color}}</style>${encabezado(empresa, tituloPresupuesto(b), b.date || b.createdAt)}${datosAuto(b)}
+${b.description ? `<p class="desc">${esc(b.description)}</p>` : ''}${tabla(b, b.showDetail !== false, c)}
 <div class="total"><span>Total</span><span>${plata(totalDe(b))}</span></div>
-<p class="pie">Precios con IVA incluido.</p><div class="firma">Firma y sello</div>`;
+${condiciones(b, c).map((x, i) => `<p class="desc" style="margin:${i ? 6 : 24}px 0 0">${esc(x)}</p>`).join('')}
+${c.pie ? `<p class="pie">${esc(c.pie)}</p>` : ''}${c.firma ? `<div class="firma">${esc(c.firma)}</div>` : ''}`;
 
 // Presupuesto listo para imprimir o guardar como PDF.
-export const imprimirPresupuesto = (b, empresa = {}) => abrir(tituloPresupuesto(b), cuerpoPresupuesto(b, empresa));
+export const imprimirPresupuesto = (b, empresa = {}) => abrir(tituloPresupuesto(b), cuerpoPresupuesto(b, empresa, presupuestoCfg()));
 // La misma hoja, para verla mientras se edita.
-export const verPresupuesto = (b, empresa = {}) => `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><style>${ESTILO}</style></head><body>${cuerpoPresupuesto(b, empresa)}</body></html>`;
+export const verPresupuesto = (b, empresa = {}, c = presupuestoCfg()) => `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><style>${ESTILO}</style></head><body>${cuerpoPresupuesto(b, empresa, c)}</body></html>`;
 
 // Orden de trabajo para el cliente o para dejar arriba del auto.
 export const imprimirOrden = (r, taller = {}) => {

@@ -4,6 +4,7 @@ import { useDato } from '../nucleo/almacen';
 import { guardarTaller, guardarUsuario, borrarUsuario } from '../nucleo/acciones';
 import { Cabecera, Campo, Hoja, Pestanas, Boton } from '../ui/piezas';
 import { CostoHora } from '../ui/Ganancia';
+import Personalizar from '../ui/Personalizar';
 import PanelImpresora from '../ui/PanelImpresora';
 import { num } from '../nucleo/reglas';
 import { avisar, hacer } from '../ui/avisos';
@@ -23,6 +24,7 @@ export default function Ajustes() {
       <div className="pila">
         <section className="panel"><form className="formulario" onSubmit={e => { e.preventDefault(); hacer(() => guardarTaller({ ...t, nombre: nombre.trim() }), 'Nombre guardado'); }}><Campo etiqueta="Nombre del taller"><span className="con-boton"><input value={nombre} onChange={e => setNombre(e.target.value)} required /><button className="btn" disabled={nombre === (t.nombre || '')}>Guardar</button></span></Campo></form></section>
         <section className="panel"><CostoHora /></section>
+        <Personalizar />
         <PanelImpresora />
         <section className="panel"><div className="titulo-panel"><h2>Empresas</h2><button className="enlace" onClick={() => setEmpresa({})}><Plus />Agregar</button></div><p className="suave chica" style={{ marginBottom: 8 }}>Sus datos salen impresos en los presupuestos.</p>
           <div className="lista">{empresas.map(e => <button className="fila" key={e.id} onClick={() => setEmpresa(e)}><span className="medio"><span className="t">{e.nombre}</span><span className="d">{e.cuit ? `CUIT ${e.cuit}` : 'Sin CUIT'}</span></span></button>)}</div></section>

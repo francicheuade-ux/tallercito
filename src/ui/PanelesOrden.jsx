@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Play, Square, Plus, X, MessageCircle, FileText, ListChecks, PenLine } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, entregar } from '../nucleo/acciones';
-import { CONTROLES, NAFTA, OBJETOS, RESULTADOS, corriendo, hallazgos, horasTxt, mensajeControl, minutosDe, sumarMeses, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
+import { lista } from '../nucleo/config';
+import { NAFTA, RESULTADOS, corriendo, hallazgos, horasTxt, mensajeControl, minutosDe, sumarMeses, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
 import { fechaCorta, hoyISO, mensajeWhatsApp, plata, saldoDe, telefonoWhatsApp } from '../nucleo/reglas';
 import { esService } from '../nucleo/trabajos';
 import { intervalo } from '../nucleo/service';
@@ -66,7 +67,7 @@ export function PanelRevision({ r, tel }) {
       {r.firma ? <p className="firmado"><img src={r.firma.img} alt="Firma del cliente" /><span className="suave">Firmó el {fechaCorta(r.firma.fecha)}</span></p>
         : x && r.status !== 'entregado' && <button className="btn chico" style={{ marginTop: 10 }} onClick={() => setHoja('firma')}><PenLine />Que firme el cliente</button>}
       <div className="titulo-panel" style={{ marginTop: 18 }}><h2>Control del auto</h2><button className="enlace" onClick={() => setHoja('control')}>{revisados ? 'Cambiar' : 'Revisar'}</button></div>
-      {!revisados ? <p className="suave">Repasá los {CONTROLES.length} puntos y mandale el resultado al cliente.</p> : (
+      {!revisados ? <p className="suave">Repasá los {lista('controles').length} puntos y mandale el resultado al cliente.</p> : (
         <>
           {h.length ? <ul className="hallazgos">{h.map(y => <li key={y.punto}><Estado tipo={y.e === 'urgente' ? 'rojo' : 'ambar'}>{y.e === 'urgente' ? 'Urgente' : 'Pronto'}</Estado><span>{textoHallazgo(y)}</span></li>)}</ul> : <p>{revisados} puntos revisados, todo bien.</p>}
           <div className="botones" style={{ marginTop: 12 }}>
@@ -88,7 +89,7 @@ function FormRecepcion({ r, cerrar }) {
   return (
     <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => actualizarOrden(r.id, { recepcion: f, ...(r.firma && JSON.stringify(f) !== JSON.stringify(r.recepcion) ? { firma: null } : {}) }), r.firma && JSON.stringify(f) !== JSON.stringify(r.recepcion) ? 'Guardado. Hay que volver a firmar' : 'Recepción guardada')) cerrar(); }}>
       <div className="campo"><span className="etiqueta">Nafta</span><div className="opciones" role="group" aria-label="Nafta">{NAFTA.map(n => <button type="button" key={n} aria-pressed={f.nafta === n} onClick={() => setF({ ...f, nafta: f.nafta === n ? '' : n })}>{n}</button>)}</div></div>
-      <div className="campo"><span className="etiqueta">Qué trae</span><div className="opciones" role="group" aria-label="Qué trae">{OBJETOS.map(o => <button type="button" key={o} aria-pressed={f.objetos.includes(o)} onClick={() => setF({ ...f, objetos: f.objetos.includes(o) ? f.objetos.filter(x => x !== o) : [...f.objetos, o] })}>{o}</button>)}</div></div>
+      <div className="campo"><span className="etiqueta">Qué trae</span><div className="opciones" role="group" aria-label="Qué trae">{[...new Set([...lista('objetos'), ...f.objetos])].map(o => <button type="button" key={o} aria-pressed={f.objetos.includes(o)} onClick={() => setF({ ...f, objetos: f.objetos.includes(o) ? f.objetos.filter(x => x !== o) : [...f.objetos, o] })}>{o}</button>)}</div></div>
       <Campo etiqueta="Golpes, rayones y otras cosas"><textarea value={f.golpes} onChange={e => setF({ ...f, golpes: e.target.value })} /></Campo>
       <button className="btn primario">Guardar</button>
     </form>
@@ -128,13 +129,13 @@ function FormFirma({ r, cerrar }) {
 function FormControl({ r, cerrar }) {
   const [c, setC] = useState(r.control || {});
   const poner = (p, x) => setC(a => ({ ...a, [p]: { e: '', nota: '', ...a[p], ...x } }));
-  const sin = CONTROLES.filter(p => !c[p]?.e);
+  const puntos = [...new Set([...lista('controles'), ...Object.keys(c)])], sin = puntos.filter(p => !c[p]?.e);
   return (
     <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => actualizarOrden(r.id, { control: c }), 'Control guardado')) cerrar(); }}>
-      <div className="controles">{CONTROLES.map(p => (
+      <div className="controles">{puntos.map(p => (
         <div key={p}><span>{p}</span><div className="tres" role="group" aria-label={p}>{RESULTADOS.map(x => <button type="button" key={x.id} className={x.id} aria-pressed={c[p]?.e === x.id} onClick={() => poner(p, { e: c[p]?.e === x.id ? '' : x.id })}>{x.titulo}</button>)}</div>
           {c[p]?.e && c[p].e !== 'bien' && <input value={c[p].nota} onChange={e => poner(p, { nota: e.target.value })} placeholder="Qué tiene" aria-label={`Qué tiene: ${p}`} />}</div>))}</div>
-      {sin.length > 0 && <button type="button" className="btn gris" onClick={() => setC({ ...c, ...Object.fromEntries(sin.map(p => [p, { e: 'bien', nota: '' }])) })}>{sin.length === CONTROLES.length ? 'Está todo bien' : 'El resto está bien'}</button>}
+      {sin.length > 0 && <button type="button" className="btn gris" onClick={() => setC({ ...c, ...Object.fromEntries(sin.map(p => [p, { e: 'bien', nota: '' }])) })}>{sin.length === puntos.length ? 'Está todo bien' : 'El resto está bien'}</button>}
       <button className="btn primario">Guardar control</button>
     </form>
   );
@@ -157,7 +158,7 @@ function FormEntrega({ r, cerrar }) {
       {saldo > 0 && <div className="alerta">Se va debiendo {plata(saldo)}.</div>}
       {v && <><div className="campo"><span className="etiqueta">Avisarme para el próximo service</span><div className="opciones" role="group" aria-label="Próximo service">{[[0, service ? 'Automático' : 'No'], [3, '3 meses'], [6, '6 meses'], [12, '1 año']].map(([n, t]) => <button type="button" key={n} aria-pressed={meses === n} onClick={() => setMeses(n)}>{t}</button>)}</div></div>
         {!meses && service && <p className="suave chica">Aparece en la agenda a los {cada.km.toLocaleString('es-AR')} km o {cada.meses === 12 ? 'al año' : `a los ${cada.meses} meses`}, lo que llegue primero.</p>}
-        {meses > 0 && <Campo etiqueta="Qué le toca" ayuda={`Te lo recuerda la agenda antes del ${fechaCorta(fecha)} de ${fecha.slice(0, 4)}`}><input value={que} onChange={e => setQue(e.target.value)} /></Campo>}</>}
+        {meses > 0 && <Campo etiqueta="Qué le toca" ayuda={`Te lo recuerda la agenda antes del ${fechaCorta(fecha)}`}><input value={que} onChange={e => setQue(e.target.value)} /></Campo>}</>}
       <button className="btn primario">Entregar auto</button>
     </form>
   );

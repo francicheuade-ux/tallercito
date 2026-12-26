@@ -2,6 +2,8 @@
 // El código es corto a propósito: el QR sale con cuadraditos grandes y se lee de lejos.
 import { prepareZXingModule, writeBarcode } from 'zxing-wasm/writer';
 import wasmUrl from 'zxing-wasm/writer/zxing_writer.wasm?url';
+import { abajoCfg } from './config';
+import { plata } from './reglas';
 import { abrirHoja, esc } from './imprimir';
 
 // Medidas en milímetros. Las adhesivas siguen las planchas A4 más comunes.
@@ -46,7 +48,10 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}
 .sola{break-after:page}${f.cortar ? '.pag .et{outline:.2mm dashed #999}' : ''}
 @page{size:${f.col ? 'A4' : `${f.ancho}mm ${f.alto}mm`};margin:0}`;
 
-const una = (p, extra = '') => `<div class="et"${extra}>${hechos.get(p.etiqueta) || ''}<div><b>${esc(p.name?.trim())}</b><span>${esc(p.etiqueta)}</span>${p.location?.trim() ? `<span>${esc(p.location.trim())}</span>` : ''}</div></div>`;
+// El último renglón se elige en Ajustes.
+export const abajoDe = p => ({ lugar: (p.location || '').trim(), precio: Number(p.salePrice) > 0 ? plata(p.salePrice) : '', nada: '' }[abajoCfg()] ?? '');
+
+const una = (p, extra = '') => `<div class="et"${extra}>${hechos.get(p.etiqueta) || ''}<div><b>${esc(p.name?.trim())}</b><span>${esc(p.etiqueta)}</span>${abajoDe(p) ? `<span>${esc(abajoDe(p))}</span>` : ''}</div></div>`;
 
 export const verEtiqueta = (p, f) => `<!DOCTYPE html><meta charset="utf-8"><style>${estilo(f)}</style>${una(p)}`;
 

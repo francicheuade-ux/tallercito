@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleCheck, CircleX, Copy, Link2, MessageCircle } from 'lucide-react';
 import { leerFotos, useDato } from '../nucleo/almacen';
 import { mandarAAprobar } from '../nucleo/acciones';
-import { datosCliente, linkDe, mensajeAprobar, ultimaDe } from '../nucleo/aprobacion';
+import { cambioDesde, datosCliente, linkDe, mensajeAprobar, ultimaDe } from '../nucleo/aprobacion';
 import { hace, mensajeWhatsApp, plata, telefonoWhatsApp } from '../nucleo/reglas';
 import Adjuntos from './Adjuntos';
 import { hacer } from './avisos';
@@ -26,7 +26,7 @@ export default function PanelAprobar({ b, empresa, tel }) {
   const cargar = () => leerFotos(b.id).then(l => setFotos(l.filter(f => f.data?.startsWith('data:image/')).map(f => f.id))).catch(() => setFotos([]));
   useEffect(() => { cargar(); }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const datos = fotos && JSON.stringify(datosCliente(b, empresa, fotos));
-  const cambio = !!a && !!datos && a.datos !== datos;
+  const cambio = !!a && !!datos && cambioDesde(a.datos, datos, b);
   const vigente = a && !cambio && !a.respuesta;
   return (
     <>

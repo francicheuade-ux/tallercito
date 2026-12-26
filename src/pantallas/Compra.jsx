@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Trash2, QrCode } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { crearCompra, pagarCompra, borrarCompra } from '../nucleo/acciones';
-import { COMPROBANTES, MEDIOS, fechaLarga, hoyISO, ivaDe, num, plata, totalItems, itemsLimpios } from '../nucleo/reglas';
+import { lista, medioInicial } from '../nucleo/config';
+import { COMPROBANTES, fechaLarga, hoyISO, ivaDe, num, plata, totalItems, itemsLimpios } from '../nucleo/reglas';
 import { Cabecera, Campo, Plata, Boton, Confirmar, Vacio, Estado, Hoja } from '../ui/piezas';
 import EditorItems from '../ui/EditorItems';
 import { hacer, avisar } from '../ui/avisos';
@@ -31,7 +32,7 @@ export default function Compra({ id }) {
       </div>
       {!c.pagada && <div className="siguiente"><button className="btn primario" onClick={() => setHoja('pagar')}>Marcar como pagada</button></div>}
       <HojaEtiquetas pedido={etiquetas} cerrar={() => setEtiquetas(null)} />
-      <Hoja abierta={hoja === 'pagar'} cerrar={cerrar} titulo="¿Cómo la pagaste?"><div className="opciones">{MEDIOS.map(m => <Boton key={m} className="" alTocar={() => pagarCompra(id, m)} exito="Compra pagada" luego={cerrar}>{m}</Boton>)}</div></Hoja>
+      <Hoja abierta={hoja === 'pagar'} cerrar={cerrar} titulo="¿Cómo la pagaste?"><div className="opciones">{lista('medios').map(m => <Boton key={m} className="" alTocar={() => pagarCompra(id, m)} exito="Compra pagada" luego={cerrar}>{m}</Boton>)}</div></Hoja>
       <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar esta compra?" texto="Se borra para siempre y los repuestos se descuentan del stock." boton="Borrar compra" accion={() => borrarCompra(id)} exito="Compra borrada" luego={() => reemplazar('compras')} />
     </div>
   );
@@ -39,7 +40,7 @@ export default function Compra({ id }) {
 
 function Nueva() {
   const suppliers = useDato('suppliers'), inventory = useDato('inventory');
-  const [f, setF] = useState({ proveedor: '', fecha: hoyISO(), comprobante: 'Factura A', numero: '', medio: 'Transferencia', pagada: true });
+  const [f, setF] = useState({ proveedor: '', fecha: hoyISO(), comprobante: 'Factura A', numero: '', medio: medioInicial('Transferencia'), pagada: true });
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(null); // null: se calcula solo
   const [iva, setIva] = useState(null);
@@ -72,7 +73,7 @@ function Nueva() {
         <section className="panel formulario">
           <div className="par"><Campo etiqueta="Total"><Plata valor={total ?? (suma ? String(suma) : '')} cambiar={setTotal} /></Campo>{conIva && <Campo etiqueta="IVA incluido"><Plata valor={iva ?? (ivaFinal ? String(ivaFinal) : '')} cambiar={setIva} /></Campo>}</div>
           <label className="interruptor"><input type="checkbox" checked={f.pagada} onChange={e => setF({ ...f, pagada: e.target.checked })} />Ya la pagué</label>
-          {f.pagada && <div className="opciones" role="group" aria-label="Medio de pago">{MEDIOS.map(m => <button type="button" key={m} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{m}</button>)}</div>}
+          {f.pagada && <div className="opciones" role="group" aria-label="Medio de pago">{lista('medios').map(m => <button type="button" key={m} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{m}</button>)}</div>}
         </section>
         <div className="guardar"><div><span className="suave chica">Total</span><b>{plata(totalFinal)}</b></div><button className="btn primario" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar compra'}</button></div>
       </div>

@@ -10,10 +10,13 @@ const EQUIPO = 'equipo', HORAS = 36e5, yo = Math.random().toString(36).slice(2);
 const anotar = datos => { try { localStorage.setItem('tm_impresora', datos || ''); } catch { /* sin guardar */ } };
 export const nombreGuardado = () => { try { return localStorage.getItem('tm_impresora') || ''; } catch { return ''; } };
 
-let estado = { conexion: 'no', nombre: '', error: '' }, aparato = null, linea = null, reloj = 0, ocupado = false, despierta = null, dejar = null;
+const fuerzaGuardada = () => { try { return localStorage.getItem('tm_fuerza') || 'normal'; } catch { return 'normal'; } };
+let estado = { fuerza: fuerzaGuardada(), conexion: 'no', nombre: '', error: '' }, aparato = null, linea = null, reloj = 0, ocupado = false, despierta = null, dejar = null;
 const oyentes = new Set();
 const poner = c => { estado = { ...estado, ...c }; oyentes.forEach(f => f()); };
 export const useImpresora = () => useSyncExternalStore(f => { oyentes.add(f); return () => oyentes.delete(f); }, () => estado);
+
+export const elegirFuerza = fuerza => { poner({ fuerza }); try { localStorage.setItem('tm_fuerza', fuerza); } catch { /* sin guardar */ } };
 
 const cambiar = (id, datos) => aplicar([{ update: `impresiones/${id}`, datos }]);
 const latir = () => aplicar([{ set: `impresiones/${EQUIPO}`, datos: { latido: AHORA, lista: !!linea, nombre: aparato?.name || '', quien: yo } }]).catch(console.error);
@@ -39,7 +42,7 @@ async function sacar() {
     // Se marca antes de imprimir: si algo se corta, no sale dos veces sola.
     await cambiar(t.id, { estado: 'imprimiendo' });
     await enlazar();
-    while (faltan.length) { const c = await dibujar([faltan[0]]); await linea.imprimir(c.getContext('2d').getImageData(0, 0, c.width, c.height)); faltan.shift(); }
+    while (faltan.length) { const c = await dibujar([faltan[0]]); await linea.imprimir(c.getContext('2d').getImageData(0, 0, c.width, c.height), estado.fuerza); faltan.shift(); }
     await cambiar(t.id, { estado: 'lista' });
   } catch (x) { console.error(x); await cambiar(t.id, { estado: 'error', error: x.message, items: faltan }).catch(console.error); }
   ocupado = false;

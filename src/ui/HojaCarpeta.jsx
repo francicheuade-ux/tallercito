@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Download, FolderOpen, Share2, TriangleAlert } from 'lucide-react';
 import { leerFotos, useDato } from '../nucleo/almacen';
+import { enInicio, entregar } from '../nucleo/archivo';
 import { hayInforme, partesInforme } from '../nucleo/informe';
 import { formatearPatente } from '../nucleo/reglas';
 import { Boton, Hoja } from './piezas';
@@ -37,11 +38,7 @@ function Cuerpo({ b, r }) {
     setLista({ file, hojas: c.hojas, fallidos: c.fallidos });
     return true;
   };
-  const bajar = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(lista.file); a.download = nombre; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  };
+  const bajar = () => entregar(lista.file).catch(() => avisar('No se pudo pasar el archivo. Probá de nuevo.', 'error'));
   const compartir = () => navigator.share({ files: [lista.file] }).catch(e => { if (e.name !== 'AbortError') avisar('No se pudo compartir. Probá con descargar.', 'error'); });
   const renglon = (ok, t, falta) => <li className={ok ? '' : 'falta'}>{ok ? <Check /> : <TriangleAlert />}<span>{t}{!ok && <small>{falta}</small>}</span></li>;
   const cuantos = n => (n === 1 ? '1 archivo' : `${n} archivos`);
@@ -59,8 +56,8 @@ function Cuerpo({ b, r }) {
         <>
           <p>Lista: {lista.hojas} hojas.{lista.fallidos.length > 0 && ` No se pudo incluir ${[...new Set(lista.fallidos)].join(' ni ')}: el archivo está protegido o dañado.`}</p>
           <div className="botones">
-            <button className="btn primario" onClick={bajar}><Download />Descargar</button>
-            {navigator.canShare?.({ files: [lista.file] }) && <button className="btn" onClick={compartir}><Share2 />Compartir</button>}
+            <button className="btn primario" onClick={bajar}>{enInicio() ? <><Share2 />Imprimir, mandar o guardar</> : <><Download />Descargar</>}</button>
+            {!enInicio() && navigator.canShare?.({ files: [lista.file] }) && <button className="btn" onClick={compartir}><Share2 />Compartir</button>}
           </div>
         </>
       )}

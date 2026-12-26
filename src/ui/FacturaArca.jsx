@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dias } from '../nucleo/config';
 import { Printer } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { facturar, guardarPase, reservarFactura } from '../nucleo/acciones';
@@ -26,7 +27,7 @@ export default function FacturaArca({ r, modo, cerrar, aMano }) {
   const clients = useDato('clients'), repairs = useDato('repairs'), { tallerConfig: t = {}, arcaPase = {} } = useDato('config');
   const cliente = clients.find(c => c.id === r.clientId), organismo = ordenDeOrganismo(r, clients), condicion = condicionDe(cliente, organismo), prueba = modo !== 'real';
   const pend = prueba ? null : r.facturaPendiente;
-  const [hayCodigo, setHayCodigo] = useState(!!codigoGuardado()), [f, setF] = useState(() => ({ monto: String(totalACobrar(r) || ''), detalle: detalleFactura(r), fecha: hoyISO(), vence: sumarDias(hoyISO(), organismo ? 30 : 0) }));
+  const [hayCodigo, setHayCodigo] = useState(!!codigoGuardado()), [f, setF] = useState(() => ({ monto: String(totalACobrar(r) || ''), detalle: detalleFactura(r), fecha: hoyISO(), vence: sumarDias(hoyISO(), organismo ? dias('vence') : 0) }));
   const [lista, setLista] = useState(null), [corre, setCorre] = useState(false), [err, setErr] = useState(''), [hecha, setHecha] = useState(null);
   if (!hayCodigo) return <PedirCodigo alGuardar={() => setHayCodigo(true)} />;
 

@@ -28,7 +28,7 @@ export function gananciaDe(r, { inventory, purchases, config }) {
 }
 
 export function gananciaDelMes({ repairs, clients, mes, ...d }) {
-  const filas = repairs.filter(r => r.status === 'entregado' && mesDe(r.entregadoEn || r.date) === mes && totalACobrar(r) > 0)
+  const filas = repairs.filter(r => !r.historico && r.status === 'entregado' && mesDe(r.entregadoEn || r.date) === mes && totalACobrar(r) > 0)
     .map(r => ({ id: r.id, r, organismo: ordenDeOrganismo(r, clients), ...gananciaDe(r, d) })).sort((a, b) => b.queda - a.queda);
   const sumar = l => { const neto = l.reduce((s, x) => s + x.neto, 0), queda = l.reduce((s, x) => s + x.queda, 0), horas = l.reduce((s, x) => s + x.horas, 0); return { n: l.length, neto, queda, horas, margen: neto ? queda / neto * 100 : 0, completa: l.every(x => x.completa) }; };
   return { filas, todo: sumar(filas), organismos: sumar(filas.filter(x => x.organismo)), particulares: sumar(filas.filter(x => !x.organismo)), incompletas: filas.filter(x => x.sinCosto.length || x.sinHoras).length };

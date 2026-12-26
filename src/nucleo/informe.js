@@ -1,7 +1,8 @@
 // Lo mismo que vio el taller, contado para quien no es mecánico.
 import { explicar } from './diagnostico';
 import { sintomaDe } from './sintomas';
-import { hallazgos, textoHallazgo } from './proceso';
+import { hallazgos, nombreDe, textoHallazgo } from './proceso';
+import { mensaje } from './config';
 import { formatearPatente } from './reglas';
 
 const SIMPLE = {
@@ -28,4 +29,4 @@ export function partesInforme(r) {
     ['Trabajos hechos', (r.tareas || []).filter(t => t.ok).map(t => `${t.t}.`)],
   ].map(([t, l]) => [t, l.map(x => x.replace(/\.\.$/, '.'))]).filter(([, l]) => l.length);
 }
-export const mensajeInforme = r => [`Hola ${(r.clientName || '').split(' ')[0]}, te paso el diagnóstico de ${r.vehicle || 'tu auto'}${r.plate ? ` (${formatearPatente(r.plate)})` : ''}.`, ...partesInforme(r).map(([t, l]) => `*${t}*\n${l.map(x => `• ${x}`).join('\n')}`), 'Cualquier duda, escribinos.'].join('\n\n');
+export const mensajeInforme = r => mensaje('informe', { nombre: nombreDe(r), auto: r.vehicle || 'tu auto', patente: formatearPatente(r.plate), detalle: partesInforme(r).map(([t, l]) => `*${t}*\n${l.map(x => `• ${x}`).join('\n')}`).join('\n\n') });

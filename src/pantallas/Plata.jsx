@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Download, Wallet, FileText, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { guardarGasto, borrar } from '../nucleo/acciones';
-import { COMPROBANTES, MEDIOS, RUBROS, aFecha, diaISO, diasDesde, faltaFacturar, fechaLarga, fechaCorta, hoyISO, ivaDe, mesDe, movimientos, moverMes, nombreMes, num, plata, saldoDe, totalACobrar, esAdmin } from '../nucleo/reglas';
+import { enInicio, entregar } from '../nucleo/archivo';
+import { lista, listaCon, medioInicial } from '../nucleo/config';
+import { COMPROBANTES, aFecha, diaISO, diasDesde, faltaFacturar, fechaLarga, fechaCorta, hoyISO, ivaDe, mesDe, movimientos, moverMes, nombreMes, num, plata, saldoDe, totalACobrar, esAdmin } from '../nucleo/reglas';
 import { Cabecera, Pestanas, Vacio, Hoja, Campo, Plata as CampoPlata, Patente, Boton } from '../ui/piezas';
 import { hacer, avisar } from '../ui/avisos';
 import Tabla from '../ui/Tabla';
@@ -164,7 +166,7 @@ function Informe({ repairs, expenses, purchases, mes }) {
   // Solo la Factura A da crédito fiscal.
   const ivaCompras = suma([...gastos, ...compras].filter(x => x.comprobante === 'Factura A'), x => x.iva);
   const retenciones = suma(pagos, m => m.retenciones), saldo = ivaVentas - ivaCompras;
-  const rubros = [['Compras de repuestos', suma(compras, c => c.total)], ...RUBROS.map(n => [n, suma(gastos.filter(g => g.rubro === n), g => g.monto)])].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const rubros = [['Compras de repuestos', suma(compras, c => c.total)], ...[...new Set([...lista('rubros'), ...gastos.map(g => g.rubro).filter(Boolean)])].map(n => [n, suma(gastos.filter(g => g.rubro === n), g => g.monto)])].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
 
   const bajar = () => {
     const n = v => (Number(v) || 0).toFixed(2).replace('.', ',');
@@ -174,11 +176,8 @@ function Informe({ repairs, expenses, purchases, mes }) {
       ...compras.map(c => ['Compra', c.fecha, c.comprobante, c.numero, c.proveedor, (c.items || []).map(i => i.name).join(', '), n(c.total), n(c.iva), '']),
       ...gastos.map(g => ['Gasto', g.fecha, g.comprobante, g.numero, g.rubro, g.detalle, n(g.monto), n(g.iva), '']),
       ...pagos.map(m => ['Cobro', diaISO(m.fecha), '', '', m.titulo, m.detalle, n(m.monto), '', n(m.retenciones)])];
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = `taller-${mes}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    avisar('Planilla descargada');
+    entregar(new File(['\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n')], `taller-${mes}.csv`, { type: 'text/csv' }))
+      .then(() => enInicio() || avisar('Planilla descargada'), () => avisar('No se pudo pasar la planilla. Probá de nuevo.', 'error'));
   };
   return (
     <div className="pila">
@@ -210,7 +209,7 @@ function Rendimiento({ repairs, mes, admin }) {
 }
 
 function FormGasto({ g, cerrar }) {
-  const [f, setF] = useState({ monto: g.monto ? String(g.monto) : '', rubro: g.rubro || '', detalle: g.detalle || '', fecha: g.fecha || hoyISO(), comprobante: g.comprobante || 'Sin comprobante', numero: g.numero || '', medio: g.medio || 'Efectivo' });
+  const [f, setF] = useState({ monto: g.monto ? String(g.monto) : '', rubro: g.rubro || '', detalle: g.detalle || '', fecha: g.fecha || hoyISO(), comprobante: g.comprobante || 'Sin comprobante', numero: g.numero || '', medio: g.medio || medioInicial('Efectivo') });
   const [iva, setIva] = useState(g.iva ? String(g.iva) : null);
   const conIva = f.comprobante === 'Factura A';
   const calculado = Math.round(ivaDe(num(f.monto)));
@@ -224,9 +223,9 @@ function FormGasto({ g, cerrar }) {
   return (
     <form className="formulario" onSubmit={enviar}>
       <Campo etiqueta="Cuánto"><CampoPlata valor={f.monto} cambiar={monto => setF({ ...f, monto })} autoFocus /></Campo>
-      <div className="opciones" role="group" aria-label="En qué">{RUBROS.map(r => <button type="button" key={r} aria-pressed={f.rubro === r} onClick={() => setF({ ...f, rubro: r })}>{r}</button>)}</div>
+      <div className="opciones" role="group" aria-label="En qué">{listaCon('rubros', f.rubro).map(r => <button type="button" key={r} aria-pressed={f.rubro === r} onClick={() => setF({ ...f, rubro: r })}>{r}</button>)}</div>
       <Campo etiqueta="Detalle"><input value={f.detalle} onChange={pon('detalle')} placeholder="Luz de diciembre" /></Campo>
-      <div className="par"><Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={pon('fecha')} required /></Campo><Campo etiqueta="Pagaste con"><select value={f.medio} onChange={pon('medio')}>{MEDIOS.map(m => <option key={m}>{m}</option>)}</select></Campo></div>
+      <div className="par"><Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={pon('fecha')} required /></Campo><Campo etiqueta="Pagaste con"><select value={f.medio} onChange={pon('medio')}>{listaCon('medios', f.medio).map(m => <option key={m}>{m}</option>)}</select></Campo></div>
       <div className="par"><Campo etiqueta="Comprobante"><select value={f.comprobante} onChange={pon('comprobante')}>{COMPROBANTES.map(m => <option key={m}>{m}</option>)}</select></Campo>{f.comprobante !== 'Sin comprobante' && <Campo etiqueta="Número"><input value={f.numero} onChange={pon('numero')} /></Campo>}</div>
       {conIva && <Campo etiqueta="IVA incluido"><CampoPlata valor={iva ?? (calculado ? String(calculado) : '')} cambiar={setIva} /></Campo>}
       <button className="btn primario">Guardar gasto</button>

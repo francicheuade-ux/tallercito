@@ -1,9 +1,9 @@
 import { Bluetooth } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { conectarImpresora, descartar, pedirImpresion, reintentar, soltarImpresora, trabajos, useEquipo, useImpresora } from '../nucleo/equipo';
+import { conectarImpresora, descartar, elegirFuerza, pedirImpresion, reintentar, soltarImpresora, trabajos, useEquipo, useImpresora } from '../nucleo/equipo';
 import { hayBluetooth } from '../nucleo/gatito';
 import { avisar } from './avisos';
-import { Boton, Estado } from './piezas';
+import { Boton, Estado, Pestanas } from './piezas';
 
 const DICE = { '': 'Todavía no hay un equipo conectado a la impresora.', apagado: 'El equipo de la impresora está apagado o tiene la app cerrada.', 'sin impresora': 'El equipo está prendido, pero la impresora no. Prendela.', listo: 'Lista. Imprimí desde cualquier teléfono.' };
 
@@ -28,7 +28,9 @@ export default function PanelImpresora() {
         <>
           <p className="suave" style={{ marginBottom: 12 }}>{i.conexion === 'si' ? `${i.nombre} está conectada. Dejá este equipo prendido y la app abierta.` : i.conexion === 'conectando' ? 'Conectando con la impresora…' : 'Se cortó la conexión. Prendé la impresora: se conecta sola.'}</p>
           {i.error && <div className="alerta" style={{ marginBottom: 12 }}>{i.error}</div>}
-          <div className="botones">
+          <p className="chica" style={{ marginBottom: 6, fontWeight: 530 }}>Qué tan oscura sale</p>
+          <Pestanas etiqueta="Qué tan oscura sale" valor={i.fuerza} cambiar={elegirFuerza} opciones={[{ id: 'suave', titulo: 'Suave' }, { id: 'normal', titulo: 'Normal' }, { id: 'fuerte', titulo: 'Fuerte' }]} />
+          <div className="botones" style={{ marginTop: 12 }}>
             <Boton className="btn" alTocar={() => pedirImpresion([{ etiqueta: 'TM-00000', nombre: 'Etiqueta de prueba', lugar: 'Estante 1', n: 1 }])} exito="Mandada a imprimir">Imprimir una prueba</Boton>
             <button className="btn" onClick={soltarImpresora}>Desconectar</button>
           </div>

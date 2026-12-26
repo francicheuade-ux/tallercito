@@ -1,9 +1,9 @@
 // La etiqueta para la impresora portátil: un dibujo de 384 puntos de ancho (48 mm), que es lo que imprime
 // en el rollo de 57 mm. El mismo dibujo se manda por Bluetooth o se comparte a la aplicación de la impresora.
-import { matrizDe, prepararQR } from './etiquetas';
+import { abajoDe, matrizDe, prepararQR } from './etiquetas';
 
 export const ANCHO = 384, ALTO = 176, CORTE = 20;
-export const itemDe = (p, n) => ({ etiqueta: p.etiqueta, nombre: (p.name || '').trim(), lugar: (p.location || '').trim(), n });
+export const itemDe = (p, n) => ({ etiqueta: p.etiqueta, nombre: (p.name || '').trim(), lugar: abajoDe(p), n });
 
 function renglones(g, texto, ancho, tope) {
   const l = [''];

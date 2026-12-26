@@ -4,6 +4,7 @@ import { useDato } from '../nucleo/almacen';
 import { guardarTurno, borrar, guardarTaller, guardarVehiculo, marcarAvisados } from '../nucleo/acciones';
 import { buscar, num, descripcionVehiculo, fechaCorta, fechaLarga, formatearPatente, hoyISO, mensajeWhatsApp, normalizarPatente, telefonoWhatsApp, aFecha } from '../nucleo/reglas';
 import { diaCorto, lunesDe, sumarDias } from '../nucleo/proceso';
+import { dias, mensaje } from '../nucleo/config';
 import { intervalo, mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { Boton, Cabecera, Campo, Estado, Hoja, Patente, Pestanas, Vacio } from '../ui/piezas';
 import { hacer, avisar } from '../ui/avisos';
@@ -61,7 +62,7 @@ function Llamar({ lista, darTurno }) {
   const clients = useDato('clients');
   return (
     <div className="pila">
-      {!lista.length ? <Vacio icono={BellRing} titulo="Nadie para llamar por ahora">Se calcula solo con los services que hiciste: fecha y kilómetros. Quince días antes aparece acá.</Vacio> : porCliente(lista).map(autos => {
+      {!lista.length ? <Vacio icono={BellRing} titulo="Nadie para llamar por ahora">Se calcula solo con los services que hiciste: fecha y kilómetros. Aparece acá {dias('service')} días antes.</Vacio> : porCliente(lista).map(autos => {
         const tel = clients.find(c => c.id === autos[0].clientId)?.phone, puede = telefonoWhatsApp(tel);
         return (
           <section className="panel" key={autos[0].id}>
@@ -111,7 +112,7 @@ function FormTurno({ t, cerrar }) {
     }, 'Turno guardado');
     if (r) cerrar();
   };
-  const aviso = `Hola ${f.clientName.split(' ')[0]}, te esperamos el ${fechaLarga(f.fecha).toLowerCase()}${f.hora ? ` a las ${f.hora}` : ''}${f.vehicle ? ` con tu ${f.vehicle}` : ''}. Si no podés venir, avisanos por acá.`;
+  const aviso = mensaje('turno', { nombre: f.clientName.trim().split(/\s+/)[0], fecha: `${fechaLarga(f.fecha).toLowerCase()}${f.hora ? ` a las ${f.hora}` : ''}`, auto: f.vehicle || 'auto' });
   return (
     <form className="formulario" onSubmit={enviar}>
       {t.id && t.estado === 'agendado' && <button type="button" className="btn primario" onClick={() => { cerrar(); ir('orden', 'nueva', `t:${t.id}`); }}><Car />Llegó, abrir orden</button>}

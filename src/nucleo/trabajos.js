@@ -29,7 +29,7 @@ export const esService = r => trabajosDe(r).includes('service');
 const renglones = x => [...(x.partsUsed || []), ...(x.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: num(e.price) }))];
 export function ultimaVez(id, v, { repairs, budgets, vehicles }) {
   if (!v?.make || !v?.model) return null;
-  return [...repairs, ...budgets].filter(x => totalDe(x) > 0 && trabajosDe(x).join() === id && mismoModelo(vehiculoDe(x, vehicles) || {}, v))
+  return [...repairs, ...budgets].filter(x => !x.historico && totalDe(x) > 0 && trabajosDe(x).join() === id && mismoModelo(vehiculoDe(x, vehicles) || {}, v))
     .sort((a, b) => aFecha(b.createdAt || b.date) - aFecha(a.createdAt || a.date))[0] || null;
 }
 
@@ -50,7 +50,7 @@ export function cargarTrabajo(t, v, datos) {
 }
 
 // Órdenes con precio que todavía no son un trabajo armado: se pueden guardar como modelo.
-export const paraArmar = (repairs, jobs) => repairs.filter(r => totalDe(r) > 0 && r.description?.trim() && !jobs.some(j => j.deOrden === r.id)).sort((a, b) => aFecha(b.date) - aFecha(a.date)).slice(0, 8);
+export const paraArmar = (repairs, jobs) => repairs.filter(r => !r.historico && totalDe(r) > 0 && r.description?.trim() && !jobs.some(j => j.deOrden === r.id)).sort((a, b) => aFecha(b.date) - aFecha(a.date)).slice(0, 8);
 const mayusculas = t => t.replace(/(^|\s)\p{Ll}/gu, m => m.toUpperCase());
 const nombreDe = r => {
   const ids = trabajosDe(r), auto = (r.vehicle || '').trim().replace(/\s+\d{4}$/, '').replace(/\s+/g, ' ');

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { cobrar, facturar, actualizarOrden } from '../nucleo/acciones';
-import { MEDIOS, hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, totalItems, ordenDeOrganismo, itemsLimpios, juntar, esAdmin } from '../nucleo/reglas';
+import { lista, medioInicial } from '../nucleo/config';
+import { hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, totalItems, ordenDeOrganismo, itemsLimpios, juntar, esAdmin } from '../nucleo/reglas';
 import { useDato } from '../nucleo/almacen';
 import { Hoja, Campo, Plata } from './piezas';
 import EditorItems from './EditorItems';
@@ -20,7 +21,7 @@ export function HojaCobro({ r, ...p }) {
 function FormCobro({ r, cerrar }) {
   const organismo = ordenDeOrganismo(r, useDato('clients'));
   const saldo = saldoDe(r);
-  const [f, setF] = useState({ monto: texto(saldo), retenciones: '', medio: organismo ? 'Transferencia' : 'Efectivo', fecha: hoyISO() });
+  const [f, setF] = useState({ monto: texto(saldo), retenciones: '', medio: medioInicial(organismo ? 'Transferencia' : 'Efectivo'), fecha: hoyISO() });
   const queda = saldo - num(f.monto) - num(f.retenciones);
   const enviar = async e => {
     e.preventDefault();
@@ -31,7 +32,7 @@ function FormCobro({ r, cerrar }) {
     <form className="formulario" onSubmit={enviar}>
       <Campo etiqueta="Cuánto entró"><Plata valor={f.monto} cambiar={monto => setF({ ...f, monto })} autoFocus /></Campo>
       {organismo && <Campo etiqueta="Retenciones" ayuda="Lo que te descontaron: cuenta como cobrado, pero no entra a la caja."><Plata valor={f.retenciones} cambiar={v => setF({ ...f, retenciones: v, monto: num(f.monto) + num(f.retenciones) === saldo ? texto(saldo - num(v)) : f.monto })} /></Campo>}
-      <div className="opciones" role="group" aria-label="Medio de pago">{MEDIOS.map(m => <button type="button" key={m} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{m}</button>)}</div>
+      <div className="opciones" role="group" aria-label="Medio de pago">{lista('medios').map(m => <button type="button" key={m} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{m}</button>)}</div>
       <Campo etiqueta="Fecha"><input type="date" value={f.fecha} max={hoyISO()} required onChange={e => setF({ ...f, fecha: e.target.value })} /></Campo>
       <button className="btn primario">Guardar cobro</button>
       <p className="suave chica" style={{ textAlign: 'center' }}>{queda > 0 ? `Van a quedar debiendo ${plata(queda)}` : 'Queda todo pago'}</p>

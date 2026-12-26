@@ -1,5 +1,6 @@
 // Un solo PDF para presentar: carátula, presupuesto, orden de compra, factura y fotos.
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { condiciones, presupuestoCfg } from './config';
 import { formatearPatente, plata, totalDe } from './reglas';
 
 const A4 = [595.28, 841.89], M = 48;
@@ -56,7 +57,7 @@ export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntos
     encabezado(`Presupuesto ${b.budgetNumber ? `N.º ${b.budgetNumber}` : ''}`);
     if (b.description) { texto(b.description); y -= 10; }
     const detalle = b.showDetail !== false;
-    const filas = [...(b.partsUsed || []).map(i => [i.name, i.qty, i.cost * i.qty]), ...(b.extras || []).map(e => [e.desc, e.qty || 1, e.price * (e.qty || 1)]), ...(Number(b.laborCost) ? [['Mano de obra', '', b.laborCost]] : [])];
+    const filas = [...(b.partsUsed || []).map(i => [i.name, i.qty, i.cost * i.qty]), ...(b.extras || []).map(e => [e.desc, e.qty || 1, e.price * (e.qty || 1)]), ...(Number(b.laborCost) ? [[presupuestoCfg().mano, '', b.laborCost]] : [])];
     filas.forEach(([n, q, t]) => {
       const l = partir(Number(q) > 1 ? `${n} (${q})` : n, normal, 11, 370);
       lugar(l.length * 16 + 14);
@@ -68,7 +69,9 @@ export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntos
     lugar(40); y -= 20;
     hoja.drawText('Total', { x: M, y, size: 15, font: fuerte, color: TINTA });
     derecha(plata(totalDe(b)), y, 15, fuerte);
-    y -= 20; texto('Precios con IVA incluido.', { cuerpo: 9.5, color: SUAVE });
+    y -= 20;
+    condiciones(b).forEach(t => texto(t, { cuerpo: 10.5 }));
+    if (presupuestoCfg().pie) texto(presupuestoCfg().pie, { cuerpo: 9.5, color: SUAVE });
   }
 
   const bytes = async d => new Uint8Array(await (await fetch(d)).arrayBuffer());

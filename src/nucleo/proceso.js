@@ -1,9 +1,11 @@
 // El recorrido del auto por el taller: turno, recepción, control, tareas, horas y próximo service.
-import { aFecha, diaISO, esOrganismo, mesDe, normalizarPatente, num, totalACobrar, totalExtras, plata, formatearPatente } from './reglas';
+import { aFecha, diaISO, esOrganismo, mesDe, normalizarPatente, num, saldoDe, totalACobrar, totalExtras, plata, formatearPatente } from './reglas';
+import { mensaje } from './config';
+
+// A un organismo no se lo saluda por el nombre.
+export const nombreDe = x => (esOrganismo({ name: x.clientName }) ? '' : (x.clientName || '').trim().split(/\s+/)[0]);
 
 export const NAFTA = ['Reserva', '1/4', '1/2', '3/4', 'Lleno'];
-export const OBJETOS = ['Auxilio', 'Crique', 'Llave de ruedas', 'Matafuego', 'Balizas', 'Estéreo', 'Cédula', 'Llave de repuesto'];
-export const CONTROLES = ['Frenos', 'Líquido de frenos', 'Aceite', 'Refrigerante', 'Pérdidas', 'Batería', 'Correas', 'Filtros', 'Neumáticos', 'Tren delantero', 'Amortiguadores', 'Luces', 'Escape', 'Limpiaparabrisas', 'Aire acondicionado'];
 export const RESULTADOS = [{ id: 'bien', titulo: 'Bien' }, { id: 'atencion', titulo: 'Pronto' }, { id: 'urgente', titulo: 'Urgente' }];
 
 export const sumarDias = (iso, n) => { const d = aFecha(iso); d.setDate(d.getDate() + n); return diaISO(d); };
@@ -28,13 +30,15 @@ export const hallazgos = r => Object.entries(r.control || {}).filter(([, c]) => 
 export const textoHallazgo = h => (h.nota ? `${h.punto}: ${h.nota}` : h.punto);
 export const mensajeControl = r => {
   const h = hallazgos(r), de = e => h.filter(x => x.e === e).map(x => `• ${textoHallazgo(x)}`).join('\n');
-  const auto = `${r.vehicle || 'tu auto'}${r.plate ? ` (${formatearPatente(r.plate)})` : ''}`;
-  if (!h.length) return `Hola ${(r.clientName || '').split(' ')[0]}, revisamos ${auto} y está todo bien.`;
-  return [`Hola ${(r.clientName || '').split(' ')[0]}, revisamos ${auto}.`, de('urgente') && `Para hacer ya:\n${de('urgente')}`, de('atencion') && `Para hacer pronto:\n${de('atencion')}`, '¿Querés que te pasemos presupuesto?'].filter(Boolean).join('\n\n');
+  const datos = { nombre: nombreDe(r), auto: r.vehicle || 'tu auto', patente: formatearPatente(r.plate) };
+  if (!h.length) return mensaje('controlBien', datos);
+  return mensaje('control', { ...datos, detalle: [de('urgente') && `Para hacer ya:\n${de('urgente')}`, de('atencion') && `Para hacer pronto:\n${de('atencion')}`].filter(Boolean).join('\n\n') });
 };
 
+export const mensajeListo = r => mensaje('listo', { nombre: nombreDe(r), auto: r.vehicle || 'auto', patente: formatearPatente(r.plate), deuda: saldoDe(r) > 0 ? `El total es ${plata(saldoDe(r))}.` : '' });
+
 // ── Próximo service ──
-export const mensajeService = v => `Hola${esOrganismo({ name: v.clientName }) ? '' : ` ${(v.clientName || '').split(' ')[0]}`}, a tu ${[v.make, v.model].filter(Boolean).join(' ') || 'auto'}${v.plate ? ` (${formatearPatente(v.plate)})` : ''} ya le toca ${v.proximo.que && v.proximo.que !== 'Service' ? v.proximo.que.charAt(0).toLowerCase() + v.proximo.que.slice(1) : 'el service'}. ¿Querés que te demos un turno?`;
+export const mensajeService = v => mensaje('service', { nombre: nombreDe(v), auto: [v.make, v.model].filter(Boolean).join(' ') || 'auto', patente: formatearPatente(v.plate), service: v.proximo.que && v.proximo.que !== 'Service' ? v.proximo.que.charAt(0).toLowerCase() + v.proximo.que.slice(1) : 'el service' });
 export const vehiculoDe = (r, vehicles) => vehicles.find(v => v.id === r.vehicleId) || (r.plate && vehicles.find(v => normalizarPatente(v.plate) === normalizarPatente(r.plate))) || null;
 
 // ── Reposición ──
@@ -68,5 +72,5 @@ export function rendimiento({ repairs, inventory, mecanicos, mes }) {
   };
 }
 
-export const mensajePedido = (proveedor, items) => `Hola${proveedor ? ` ${proveedor}` : ''}, necesito:\n${items.map(p => `• ${p.pedir} × ${p.name}${p.barcode ? ` (${p.barcode})` : ''}`).join('\n')}\n¿Me pasás precio y si tenés?`;
+export const mensajePedido = (proveedor, items) => mensaje('pedido', { proveedor, lista: items.map(p => `• ${p.pedir} × ${p.name}${p.barcode ? ` (${p.barcode})` : ''}`).join('\n') });
 export { plata };

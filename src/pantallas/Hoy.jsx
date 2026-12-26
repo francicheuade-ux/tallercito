@@ -1,9 +1,9 @@
 import { MessageCircle, Plus, Search, Sun } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, pasarATaller, respuestaVista } from '../nucleo/acciones';
-import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, formatearPatente, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
+import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
 import { respuestas } from '../nucleo/aprobacion';
-import { corriendo } from '../nucleo/proceso';
+import { corriendo, mensajeListo } from '../nucleo/proceso';
 import { mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { paraReclamar, trabajosOrganismo } from '../nucleo/seguimiento';
 import { Boton, Cabecera, Patente, Vacio } from '../ui/piezas';
@@ -57,7 +57,7 @@ export default function Hoy({ nuevo }) {
             <Bloque titulo="Listos sin retirar" n={listos.length} ver={() => ir('taller')}>
               {listos.slice(0, TOPE).map(r => (
                 <Fila key={r.id} r={r} detalle={[r.clientName, r.listoEn ? `listo ${hace(r.listoEn)}` : `entró ${hace(r.date)}`, saldoDe(r) > 0 && `debe ${plata(saldoDe(r))}`].filter(Boolean).join(', ')}>
-                  {telefonoWhatsApp(tel(r)) && <a className="btn chico" href={mensajeWhatsApp(tel(r), `Hola ${(r.clientName || '').split(' ')[0]}, tu ${r.vehicle || 'auto'}${r.plate ? ` (${formatearPatente(r.plate)})` : ''} ya está listo para retirar. ¡Te esperamos!`)} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}
+                  {telefonoWhatsApp(tel(r)) && <a className="btn chico" href={mensajeWhatsApp(tel(r), mensajeListo(r))} target="_blank" rel="noreferrer"><MessageCircle />Avisar</a>}
                 </Fila>))}
             </Bloque>
           </div>

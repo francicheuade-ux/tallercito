@@ -38,7 +38,7 @@ export const fechaLarga = v => {
 
 export const fechaCorta = v => {
   const d = aFecha(v);
-  return d ? d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : '';
+  return d ? `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}${d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`}` : '';
 };
 
 export const hace = v => {
@@ -91,8 +91,6 @@ export const ETAPAS = [
   { id: 'cobrado', titulo: 'Cobrado' },
 ];
 
-export const MEDIOS = ['Efectivo', 'Transferencia', 'Tarjeta', 'Cheque', 'Mercado Pago'];
-export const RUBROS = ['Alquiler', 'Sueldos', 'Servicios', 'Herramientas', 'Impuestos', 'Combustible', 'Insumos', 'Otros'];
 export const COMPROBANTES = ['Factura A', 'Factura B', 'Factura C', 'Ticket', 'Sin comprobante'];
 export const IVA = 21;
 // Parte de IVA contenida en un importe final.
@@ -123,9 +121,11 @@ export const pagadoDe = r => (r.payments || []).reduce((s, p) => s + (Number(p.a
 export const totalACobrar = r => Number(r.montoOC) || Number(r.totalCost) || totalDe(r);
 
 // La app anterior permitía marcar "pagado" sin cargar el monto: eso cuenta como cobrado.
-export const saldoDe = r => (r.paymentStatus === 'pagado' ? 0 : Math.max(0, totalACobrar(r) - pagadoDe(r)));
+// Los trabajos traídos del programa viejo (historico) son solo historial: nunca se sabe si se cobraron.
+export const saldoDe = r => (r.historico || r.paymentStatus === 'pagado' ? 0 : Math.max(0, totalACobrar(r) - pagadoDe(r)));
 
 export const estadoCobro = r => {
+  if (r.historico) return { tipo: 'nada', texto: 'Trabajo anterior' };
   const total = totalACobrar(r);
   const pagado = pagadoDe(r);
   if (!total) return { tipo: 'nada', texto: 'Sin precio' };
@@ -165,7 +165,7 @@ export const etapaDe = b => b.estado || 'enviado';
 // Las órdenes viejas no guardan si el cliente es un organismo: se deduce del nombre.
 export const ordenDeOrganismo = (r, clientes) => esOrganismo(clientes.find(c => c.id === r.clientId) || { name: r.clientName }) || !!r.oc;
 
-export const faltaFacturar = (r, clientes) => !r.factura && ['listo', 'entregado'].includes(r.status) && ordenDeOrganismo(r, clientes) && totalACobrar(r) > 0;
+export const faltaFacturar = (r, clientes) => !r.historico && !r.factura && ['listo', 'entregado'].includes(r.status) && ordenDeOrganismo(r, clientes) && totalACobrar(r) > 0;
 
 export const detalleFactura = r => `Reparación de vehículo ${r.vehicle || ''}${r.plate ? `, dominio ${formatearPatente(r.plate)}` : ''}${r.interno ? `, interno ${r.interno}` : ''}${r.oc?.numero ? `, según Orden de Compra N.º ${r.oc.numero}` : ''}`.replace(/\s+/g, ' ');
 

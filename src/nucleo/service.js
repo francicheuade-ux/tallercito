@@ -1,6 +1,7 @@
 // A qué autos les toca el service: por fecha o por kilómetros, lo que llegue primero.
-import { aFecha, descripcionVehiculo, diaISO, esOrganismo, formatearPatente, hoyISO, num } from './reglas';
-import { mensajeService, sumarDias, sumarMeses, vehiculoDe } from './proceso';
+import { aFecha, descripcionVehiculo, diaISO, formatearPatente, hoyISO, num } from './reglas';
+import { dias as diasCfg, mensaje } from './config';
+import { mensajeService, nombreDe, sumarDias, sumarMeses, vehiculoDe } from './proceso';
 import { esService } from './trabajos';
 
 export const CADA = { km: 10000, meses: 12 };
@@ -27,7 +28,7 @@ export function proximoService(v, ordenes, cada) {
 }
 
 // Lo que anotó el taller a mano manda, salvo que el auto ya haya pasado los kilómetros.
-export function paraLlamar({ vehicles, repairs, taller, dias = 15 }) {
+export function paraLlamar({ vehicles, repairs, taller, dias = diasCfg('service') }) {
   const cada = intervalo(taller), tope = sumarDias(hoyISO(), dias), de = new Map();
   repairs.forEach(r => { const v = vehiculoDe(r, vehicles); if (v) de.set(v.id, [...(de.get(v.id) || []), r]); });
   return vehicles.map(v => {
@@ -46,4 +47,4 @@ export function porCliente(lista) {
   return [...m.values()];
 }
 export const mensajeServices = autos => (autos.length === 1 ? mensajeService(autos[0])
-  : `Hola${esOrganismo({ name: autos[0].clientName }) ? '' : ` ${(autos[0].clientName || '').split(' ')[0]}`}, a estos vehículos ya les toca el service:\n${autos.map(v => `• ${[descripcionVehiculo(v), formatearPatente(v.plate), v.interno && `interno ${v.interno}`].filter(Boolean).join(', ')}`).join('\n')}\n¿Coordinamos los turnos?`);
+  : mensaje('services', { nombre: nombreDe(autos[0]), lista: autos.map(v => `• ${[descripcionVehiculo(v), formatearPatente(v.plate), v.interno && `interno ${v.interno}`].filter(Boolean).join(', ')}`).join('\n') }));

@@ -7,15 +7,20 @@ export const orden = (cmd, datos) => [0x51, 0x78, cmd, 0, datos.length & 255, da
 const INICIO = [0xaa, 0x55, 0x17, 0x38, 0x44, 0x5f, 0x5f, 0x5f, 0x44, 0x38, 0x2c], FIN = [0xaa, 0x55, 0x17, 0, 0, 0, 0, 0, 0, 0, 0x17];
 const ESTADO = orden(0xa3, [0]);
 
+// Cuánto calienta. Los dos bytes son iguales a propósito: así no importa en qué orden los lea cada modelo.
+export const FUERZAS = { suave: 0x60, normal: 0x98, fuerte: 0xd8 };
+const LENTO = 36, RAPIDO = 8; // Más lento marca mejor.
+
 // De un dibujo de 384 puntos de ancho a lo que entiende la impresora: un bit por punto, el de la izquierda primero.
-export function tira({ width, height, data }, fuerza = 0x6000) {
-  const s = [...orden(0xa4, [0x32]), ...orden(0xaf, [fuerza >> 8, fuerza & 255]), ...orden(0xbe, [1]), ...orden(0xa6, INICIO)];
+export function tira({ width, height, data }, fuerza = 'normal') {
+  const calor = FUERZAS[fuerza] || FUERZAS.normal;
+  const s = [...orden(0xa4, [0x32]), ...orden(0xbd, [LENTO]), ...orden(0xaf, [calor, calor]), ...orden(0xbe, [1]), ...orden(0xa6, INICIO)];
   for (let y = 0; y < height; y++) {
     const r = new Array(width / 8).fill(0);
     for (let x = 0; x < width; x++) if (data[(y * width + x) * 4] < 128) r[x >> 3] |= 1 << (x & 7);
     s.push(...orden(0xa2, r));
   }
-  s.push(...orden(0xbd, [25]), ...orden(0xa1, [0x30, 0]), ...orden(0xa1, [0x30, 0]), ...orden(0xa6, FIN), ...ESTADO);
+  s.push(...orden(0xbd, [RAPIDO]), ...orden(0xa1, [0x30, 0]), ...orden(0xa1, [0x30, 0]), ...orden(0xa6, FIN), ...ESTADO);
   return new Uint8Array(s);
 }
 
@@ -71,10 +76,10 @@ export async function abrir(aparato) {
     };
     return {
       revisar, cerrar: () => gatt.disconnect(),
-      async imprimir(dibujo) {
+      async imprimir(dibujo, fuerza) {
         await revisar(3);
         const fin = new Promise(ok => { contestar = ok; });
-        await mandar(tira(dibujo));
+        await mandar(tira(dibujo, fuerza));
         // Contesta cuando terminó, o que sigue ocupada (0x80). Si se quedó sin papel a mitad de camino, lo dice acá.
         let e = await Promise.race([fin, espera(6000).then(() => null)]);
         for (let n = 0; n < 40 && e !== null && e & 0x80; n++) { await espera(400); e = await preguntar(2500); }

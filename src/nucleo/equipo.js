@@ -2,7 +2,7 @@
 // y va sacando las etiquetas que se piden desde cualquier teléfono.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { alCambiar, aplicar, leer, nuevoId, AHORA } from './almacen';
-import { abrir, elegir, hayBluetooth, recordada } from './gatito';
+import { PRUEBAS, abrir, elegir, hayBluetooth, recordada } from './gatito';
 import { dibujar } from './rollo';
 import { aFecha } from './reglas';
 
@@ -72,6 +72,17 @@ function soltar(avisa) {
   d?.removeEventListener('gattserverdisconnected', cortada); l?.cerrar();
   poner({ conexion: 'no', error: '' });
   if (avisa) latir();
+}
+// Una etiqueta por cada fuerza, con su letra, para elegir mirando el papel.
+export async function probarFuerzas() {
+  if (ocupado || !linea) throw new Error('La impresora está ocupada. Esperá a que termine.');
+  ocupado = true;
+  try {
+    for (const letra of Object.keys(PRUEBAS)) {
+      const c = await dibujar([{ etiqueta: 'TM-00000', nombre: `Prueba ${letra}`, lugar: '', n: 1 }]);
+      await linea.imprimir(c.getContext('2d').getImageData(0, 0, c.width, c.height), letra);
+    }
+  } finally { ocupado = false; sacar(); }
 }
 export const conectarImpresora = async () => empezar(await elegir());
 export const soltarImpresora = () => { anotar(''); soltar(true); };

@@ -1,4 +1,4 @@
-import { onSnapshot, writeBatch, runTransaction, serverTimestamp, increment, arrayUnion, doc, query, where, getDocs } from 'firebase/firestore';
+import { onSnapshot, writeBatch, runTransaction, serverTimestamp, increment, arrayUnion, arrayRemove, doc, query, where, getDocs } from 'firebase/firestore';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { db, auth, col, docDe, configRef } from './firebase';
 import { TABLAS, leer, poner } from './almacen';
@@ -26,7 +26,8 @@ export function conectar() {
 const valor = v => {
   if (v?.__op === 'ahora') return serverTimestamp();
   if (v?.__op === 'sumar') return increment(v.n);
-  if (v?.__op === 'agregar') return arrayUnion(v.v);
+  if (v?.__op === 'agregar') return arrayUnion(...v.v);
+  if (v?.__op === 'quitar') return arrayRemove(...v.v);
   return v;
 };
 const traducir = datos => Object.fromEntries(Object.entries(datos).filter(([, v]) => v !== undefined).map(([k, v]) => [k, valor(v)]));

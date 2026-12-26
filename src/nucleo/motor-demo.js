@@ -57,7 +57,7 @@ const resolver = (viejo, datos) => {
   const r = { ...viejo };
   Object.entries(datos).forEach(([k, v]) => {
     if (v === undefined) return;
-    r[k] = v?.__op === 'ahora' ? new Date().toISOString() : v?.__op === 'sumar' ? (Number(r[k]) || 0) + v.n : v?.__op === 'agregar' ? [...(r[k] || []), v.v] : v;
+    r[k] = v?.__op === 'ahora' ? new Date().toISOString() : v?.__op === 'sumar' ? (Number(r[k]) || 0) + v.n : v?.__op === 'agregar' ? [...(r[k] || []), ...v.v] : v?.__op === 'quitar' ? (r[k] || []).filter(x => !v.v.some(y => JSON.stringify(x) === JSON.stringify(y))) : v;
   });
   return r;
 };

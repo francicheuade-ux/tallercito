@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowLeftRight, Check, ChevronLeft, LogOut, Play, ScanLine, Square, PackagePlus, UserRound, Wrench } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, History, LogOut, Play, ScanLine, Square, PackagePlus, UserRound, Wrench } from 'lucide-react';
 import { elegirMecanico, ingresar, leer, ponerModo, useDato } from '../nucleo/almacen';
-import { actualizarOrden, arrancarReloj, pararReloj, relojDe, usarRepuesto } from '../nucleo/acciones';
+import { actualizarOrden, arrancarReloj, empezarAuto, pararReloj, quitarRepuesto, relojDe, usarRepuesto } from '../nucleo/acciones';
 import { hayBluetooth } from '../nucleo/gatito';
-import { horasTxt, minutosDe } from '../nucleo/proceso';
-import { aFecha, codigoDe, normalizarPatente } from '../nucleo/reglas';
+import { abiertaDe, historialDe, horasTxt, minutosDe, vehiculoDe } from '../nucleo/proceso';
+import { aFecha, codigoDe, descripcionVehiculo, formatearPatente, normalizarPatente } from '../nucleo/reglas';
 import { useMecanicos } from '../ui/PanelesOrden';
 import { BotonHablar } from '../ui/Hablar';
+import Antes from '../ui/Antes';
 import DelTaller from '../ui/DelTaller';
 import Adjuntos from '../ui/Adjuntos';
 import { Boton, Campo, Confirmar, Hoja, Patente, Vacio } from '../ui/piezas';
@@ -21,22 +22,22 @@ const QUIETO = 10 * 60000;
 export default function Mecanico() {
   const yo = useDato('mecanico'), repairs = useDato('repairs'), nombres = useMecanicos();
   const { pantalla, id } = useRuta();
-  const [leer1, setLeer1] = useState(null), [salida, setSalida] = useState(false);
+  const [leer1, setLeer1] = useState(null), [salida, setSalida] = useState(false), [placa, setPlaca] = useState('');
   const orden = pantalla === 'orden' && repairs.find(r => r.id === id && r.status !== 'entregado');
 
   useEffect(() => { if (hayBluetooth()) import('../nucleo/equipo').then(e => e.retomar()); }, []);
   useEffect(() => {
     let ultimo = Date.now();
     const toque = () => { ultimo = Date.now(); };
-    const mirar = () => { if (Date.now() - ultimo > QUIETO && leer().mecanico && !document.querySelector('dialog[open]')) { elegirMecanico(''); ir('hoy'); } };
+    const mirar = () => { if (Date.now() - ultimo > QUIETO && leer().mecanico) { setLeer1(null); setPlaca(''); elegirMecanico(''); ir('hoy'); } };
     const t = setInterval(mirar, 20000);
-    window.addEventListener('pointerdown', toque); window.addEventListener('keydown', toque); document.addEventListener('visibilitychange', mirar);
-    return () => { clearInterval(t); window.removeEventListener('pointerdown', toque); window.removeEventListener('keydown', toque); document.removeEventListener('visibilitychange', mirar); };
+    window.addEventListener('pointerdown', toque); window.addEventListener('keydown', toque); window.addEventListener('input', toque); document.addEventListener('visibilitychange', mirar);
+    return () => { clearInterval(t); window.removeEventListener('pointerdown', toque); window.removeEventListener('keydown', toque); window.removeEventListener('input', toque); document.removeEventListener('visibilitychange', mirar); };
   }, []);
 
   const porPatente = () => setLeer1({ alPatente: p => {
-    const r = leer().repairs.find(x => x.status !== 'entregado' && normalizarPatente(x.plate) === normalizarPatente(p));
-    if (r) ir('orden', r.id); else avisar('Ese auto no tiene una orden abierta', 'error');
+    const r = abiertaDe(p, leer().repairs);
+    if (r) ir('orden', r.id); else setPlaca(normalizarPatente(p));
   } });
   const porCodigo = orden && (() => setLeer1({ alCodigo: c => {
     const p = codigoDe(leer().inventory, c);
@@ -49,12 +50,13 @@ export default function Mecanico() {
     <div className="mec">
       <header className="mec-cabeza">
         {quien && orden && <button className="icono-btn" onClick={() => ir('hoy')} aria-label="Volver a los autos"><ChevronLeft /></button>}
-        {quien ? <button className="mec-yo" onClick={() => { elegirMecanico(''); }}><UserRound /><b>{quien}</b><span><ArrowLeftRight />Cambiar</span></button> : <h1>¿Quién sos?</h1>}
+        {quien ? <button className="mec-yo" onClick={() => { elegirMecanico(''); ir('hoy'); }}><UserRound /><b>{quien}</b><span><ArrowLeftRight />Cambiar</span></button> : <h1>¿Quién sos?</h1>}
         {quien && <button className="btn" onClick={porPatente}><ScanLine />Escanear auto</button>}
         {!quien && <button className="btn" onClick={() => (leer().config.tallerConfig?.mecanicoClave ? setSalida(true) : ponerModo(''))}><LogOut />Salir del modo mecánico</button>}
       </header>
       {!quien ? <Quienes nombres={nombres} repairs={repairs} /> : orden ? <Auto key={orden.id} r={orden} yo={quien} escanear={porCodigo} /> : <Autos repairs={repairs} yo={quien} />}
       <Suspense fallback={null}>{leer1 && <Escaner cerrar={() => setLeer1(null)} contexto={leer1} />}</Suspense>
+      <Hoja abierta={!!placa} cerrar={() => setPlaca('')} titulo="Este auto"><Empezar key={placa} placa={placa} yo={quien} cerrar={() => setPlaca('')} /></Hoja>
       <Hoja abierta={salida} cerrar={() => setSalida(false)} titulo="Salir del modo mecánico"><FormSalida /></Hoja>
     </div>
   );
@@ -69,6 +71,22 @@ function Quienes({ nombres, repairs }) {
       })}</div>
       <p className="suave">Los nombres se cargan en Ajustes, Mecánicos.</p>
     </>
+  );
+}
+
+// Se escaneó un auto sin orden abierta: qué se le hizo antes y un solo botón para arrancar.
+function Empezar({ placa, yo, cerrar }) {
+  const repairs = useDato('repairs'), vehicles = useDato('vehicles');
+  const v = vehicles.find(x => normalizarPatente(x.plate) === placa), hechas = placa ? historialDe(v || { plate: placa }, repairs, vehicles) : [];
+  const nombre = (v && descripcionVehiculo(v)) || hechas[0]?.vehicle || '', [texto, setTexto] = useState(nombre), [ver, setVer] = useState(false);
+  return (
+    <form className="formulario" onSubmit={e => e.preventDefault()}>
+      <div className="mec-titulo"><h2>{nombre || 'Primera vez en el taller'}</h2><Patente p={formatearPatente(placa)} grande /></div>
+      {!v && !nombre && <Campo etiqueta="¿Qué auto es?" ayuda="Si no sabés, dejalo vacío."><input value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ford Ranger 2020" autoComplete="off" /></Campo>}
+      <Boton className="btn primario grande" alTocar={async () => { const id = await empezarAuto(placa, texto, yo); cerrar(); ir('orden', id); }} exito="Listo, arrancaste"><Play />Empezar a trabajar</Boton>
+      {hechas.length > 0 && <button type="button" className="btn" aria-expanded={ver} onClick={() => setVer(!ver)}><History />{ver ? 'Ocultar historial' : `Ver historial (${hechas.length})`}</button>}
+      {ver && <Antes hechas={hechas} tope={Infinity} />}
+    </form>
   );
 }
 
@@ -127,7 +145,9 @@ function Tarjeta({ r, yo }) {
 }
 
 function Auto({ r, yo, escanear }) {
-  const [fin, setFin] = useState(false);
+  const [fin, setFin] = useState(false), [quitar, setQuitar] = useState(null);
+  const repairs = useDato('repairs'), vehicles = useDato('vehicles');
+  const ficha = vehiculoDe(r, vehicles) || (r.plate ? { plate: r.plate } : null), antes = ficha ? historialDe(ficha, repairs, vehicles).filter(x => x.id !== r.id) : [];
   const tareas = r.tareas || [], quedan = tareas.filter(t => !t.ok).length;
   const listo = () => actualizarOrden(r.id, { status: 'listo', ...(r.mecanico ? {} : { mecanico: yo }) });
   const tildar = i => hacer(() => actualizarOrden(r.id, { tareas: tareas.map((x, j) => (j === i ? { ...x, ok: !x.ok } : x)) }));
@@ -146,17 +166,19 @@ function Auto({ r, yo, escanear }) {
         <div className="pila">
           <section className="panel mec-trabajo">
             <h2>Qué hay que hacer</h2>
-            {r.description ? <p>{r.description}</p> : <p className="suave">La orden no tiene detalle.</p>}
+            {r.description ? <p>{r.description}</p> : !tareas.length && <p className="suave">La orden no tiene detalle.</p>}
             {r.notes && <p className="nota-caja">{r.notes}</p>}
             {tareas.length > 0 && <div className="tareas">{tareas.map((t, i) => <div key={i}><label><input type="checkbox" checked={!!t.ok} onChange={() => tildar(i)} /><span>{t.t}</span></label></div>)}</div>}
           </section>
           <DelTaller r={r} />
+          {antes.length > 0 && <section className="panel"><h2>Qué se le hizo antes</h2><Antes hechas={antes} tope={Infinity} /></section>}
         </div>
         <div className="pila">
           <Adjuntos id={r.id} titulo="Fotos" />
-          {r.partsUsed?.length > 0 && <section className="panel"><h2>Repuestos de este auto</h2><div className="renglones">{r.partsUsed.map((p, i) => <div key={i}><span>{p.name}</span><span>{p.qty}</span></div>)}</div></section>}
+          {r.partsUsed?.length > 0 && <section className="panel"><h2>Repuestos de este auto</h2><div className="renglones mec-repuestos">{r.partsUsed.map((p, i) => <div key={i}><span>{p.name}{Number(p.qty) !== 1 && `, ${p.qty}`}</span>{p.id && <button className="btn chico" onClick={() => setQuitar(p)} aria-label={`Quitar ${p.name}`}>Quitar</button>}</div>)}</div></section>}
         </div>
       </div>
+      <Confirmar abierta={!!quitar} cerrar={() => setQuitar(null)} titulo={`¿Quitar ${quitar?.name || ''}?`} texto="Se saca uno de este auto y vuelve al stock." boton="Quitar repuesto" accion={() => quitarRepuesto(r.id, quitar.id)} exito="Repuesto quitado" luego={() => setQuitar(null)} />
       <Confirmar abierta={fin} cerrar={() => setFin(false)} titulo="¿El auto está terminado?" texto={quedan === 1 ? 'Queda una tarea sin tildar.' : `Quedan ${quedan} tareas sin tildar.`} boton="Sí, terminado" clase="primario" accion={listo} exito="Auto terminado" luego={() => ir('hoy')} />
     </>
   );

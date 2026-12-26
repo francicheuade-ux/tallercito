@@ -1,9 +1,10 @@
 // Todo lo que cambia datos pasa por acá. Cada acción arma su lista de cambios y se aplica junta.
-import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
+import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, quitar, cifrarClave } from './almacen';
 import { nuevaClave, ultimaDe } from './aprobacion';
 import { baseDe } from './trabajos';
 import { tareaDe } from './dictado';
-import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num } from './reglas';
+import { historialDe, partirAuto } from './proceso';
+import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num, normalizarPatente, formatearPatente, descripcionVehiculo } from './reglas';
 
 const quien = () => (leer().modo && leer().mecanico) || leer().sesion?.name || '';
 const buscarEn = (tabla, id) => leer()[tabla].find(x => x.id === id);
@@ -54,7 +55,7 @@ export async function crearOrden(t, opsExtra = () => []) {
     };
     orden.partsUsed = conCompra(orden.partsUsed);
     return [
-      { set: `repairs/${id}`, datos: { ...orden, ...totales(orden), paymentStatus: 'debe', orderNumber, date: AHORA, createdBy: quien() } },
+      { set: `repairs/${id}`, datos: { ...orden, ...totales(orden), paymentStatus: 'debe', orderNumber, date: AHORA, ...(orden.status === 'listo' ? { listoEn: AHORA } : orden.status === 'entregado' ? { entregadoEn: AHORA } : {}), createdBy: quien() } },
       ...diferenciaStock([], orden.partsUsed, `Orden ${n}`),
       ...opsExtra(id, orderNumber),
     ];
@@ -85,7 +86,7 @@ const cerrarReloj = (r, nombre, ahora) => (r.tiempos || []).map(t => (t.hasta ||
 export const relojDe = (r, nombre) => (r.tiempos || []).find(t => !t.hasta && t.quien === nombre);
 const conReloj = (r, nombre, ahora) => ({
   tiempos: [...cerrarReloj(r, nombre, ahora), { quien: nombre, desde: ahora }],
-  ...(r.status === 'pendiente' ? { status: 'en_proceso' } : {}), ...(r.mecanico ? {} : { mecanico: nombre }),
+  ...(['pendiente', 'listo'].includes(r.status) ? { status: 'en_proceso' } : {}), ...(r.mecanico ? {} : { mecanico: nombre }),
 });
 // Nadie trabaja en dos autos a la vez: al arrancar uno, se paran los suyos en los demás.
 const pararOtros = (id, nombre, ahora) => leer().repairs.filter(r => r.id !== id && relojDe(r, nombre)).map(r => ({ update: `repairs/${r.id}`, datos: { tiempos: cerrarReloj(r, nombre, ahora) } }));
@@ -94,6 +95,17 @@ export function arrancarReloj(id, nombre) {
   return aplicar([...pararOtros(id, nombre, ahora), { update: `repairs/${id}`, datos: { ...conReloj(buscarEn('repairs', id), nombre, ahora), updatedBy: quien() } }]);
 }
 export const pararReloj = (id, nombre) => aplicar([{ update: `repairs/${id}`, datos: { tiempos: cerrarReloj(buscarEn('repairs', id), nombre, new Date().toISOString()), updatedBy: quien() } }]);
+
+// Desde la tablet, con la patente alcanza: abre la orden y arranca el reloj.
+export async function empezarAuto(plate, texto, nombre) {
+  const v = leer().vehicles.find(x => normalizarPatente(x.plate) === normalizarPatente(plate)), ahora = new Date().toISOString(), auto = partirAuto(texto || '');
+  // Sin ficha pero con trabajos viejos: el cliente y los datos salen del último.
+  const antes = v || historialDe({ plate }, leer().repairs, leer().vehicles)[0], c = antes && leer().clients.find(x => x.id === antes.clientId);
+  const suyos = { interno: antes?.interno || '', dependencia: antes?.dependencia || '', clientId: c?.id || '', clientName: c?.name || antes?.clientName || '' };
+  const vehicleId = v?.id || await guardarVehiculo({ ...auto, ...suyos, plate: formatearPatente(plate) });
+  return crearOrden({ plate: formatearPatente(plate), vehicle: descripcionVehiculo(v || auto), vehicleId, km: v?.km || '', ...suyos, clientPhone: c?.phone || '',
+    mecanico: nombre, status: 'en_proceso', tiempos: [{ quien: nombre, desde: ahora }] }, id => pararOtros(id, nombre, ahora));
+}
 
 // Lo dictado entra todo junto. partes: [{ tipo, t }], ver dictado.js.
 export function guardarDictado(id, partes, nombre = quien()) {
@@ -104,21 +116,30 @@ export function guardarDictado(id, partes, nombre = quien()) {
   de('hecho').forEach(t => { const i = tareaDe(t, tareas); if (i >= 0) tareas[i] = { ...tareas[i], ok: true }; else tareas.push({ t, ok: true }); });
   de('tarea').forEach(t => tareas.push({ t, ok: false }));
   if (hay('hecho') || hay('tarea')) c.tareas = tareas;
-  if (de('falta').length) c.faltan = [...(r.faltan || []), ...de('falta').map(firma)];
-  if (de('nota').length) c.anotado = [...(r.anotado || []), ...de('nota').map(firma)];
+  if (de('falta').length) c.faltan = agregar(...de('falta').map(firma));
+  if (de('nota').length) c.anotado = agregar(...de('nota').map(firma));
   const otros = hay('arrancar') && !hay('terminar') ? pararOtros(id, nombre, ahora) : [];
   if (hay('terminar')) Object.assign(c, { tiempos: cerrarReloj(r, '', ahora) }, ['pendiente', 'en_proceso'].includes(r.status) ? { status: 'listo', listoEn: AHORA } : {});
   else if (hay('parar')) c.tiempos = cerrarReloj(r, nombre, ahora);
   else if (hay('arrancar')) Object.assign(c, conReloj(r, nombre, ahora));
   return aplicar([...otros, { update: `repairs/${id}`, datos: c }]);
 }
-const cambiarFalta = (id, f) => { const r = buscarEn('repairs', id); return aplicar([{ update: `repairs/${id}`, datos: { faltan: f(r.faltan || []), updatedBy: quien() } }]); };
-export const faltaResuelta = (id, i) => cambiarFalta(id, l => l.map((x, j) => (j === i ? { ...x, ok: true } : x)));
+// Se cambia solo ese renglón: si otro equipo sumó algo a la vez, no se pierde.
+export function faltaResuelta(id, i) {
+  const x = buscarEn('repairs', id).faltan[i], ruta = `repairs/${id}`;
+  return aplicar([{ update: ruta, datos: { faltan: quitar(x), updatedBy: quien() } }, { update: ruta, datos: { faltan: agregar({ ...x, ok: true }) } }]);
+}
 
 // Un repuesto usado, leído con el escáner: entra en la orden y baja del stock.
 export function usarRepuesto(id, p) {
   const l = buscarEn('repairs', id).partsUsed || [], i = l.findIndex(x => x.id === p.id);
   return actualizarOrden(id, { partsUsed: i >= 0 ? l.map((x, j) => (j === i ? { ...x, qty: (Number(x.qty) || 0) + 1 } : x)) : [...l, { id: p.id, name: p.name, qty: 1, cost: p.salePrice || p.cost || 0 }] });
+}
+
+// Se escaneó uno por error: sale de la orden y vuelve al stock.
+export function quitarRepuesto(id, pid) {
+  const l = buscarEn('repairs', id).partsUsed || [];
+  return actualizarOrden(id, { partsUsed: l.map(x => (x.id === pid ? { ...x, qty: (Number(x.qty) || 0) - 1 } : x)).filter(x => x.id !== pid || x.qty > 0) });
 }
 
 // Solo costos y horas: no toca precios, stock ni cobros.

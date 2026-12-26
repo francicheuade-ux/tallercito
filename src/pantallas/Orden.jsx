@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine, FolderOpen } from 'lucide-react';
+import { History, Pencil, Phone, MessageCircle, Printer, Trash2, Plus, ScanLine, FolderOpen } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, borrarOrden, quitarCobro, facturar } from '../nucleo/acciones';
 import { ESTADOS, estadoDe, proximoEstado, estadoCobro, saldoDe, totalDe, totalACobrar, plata, fechaCorta, hace, numeroOrden, faltaFacturar, ordenDeOrganismo, mensajeWhatsApp, telefonoWhatsApp, esAdmin } from '../nucleo/reglas';
 import { presupuestoCfg } from '../nucleo/config';
-import { mensajeListo } from '../nucleo/proceso';
+import { historialDe, mensajeListo, vehiculoDe } from '../nucleo/proceso';
 import { imprimirOrden } from '../nucleo/imprimir';
 import { Cabecera, Patente, Estado, Boton, Confirmar, Vacio } from '../ui/piezas';
 import { PanelTrabajo, PanelRevision, HojaEntrega } from '../ui/PanelesOrden';
 import DelTaller from '../ui/DelTaller';
+import HojaVehiculo from '../ui/HojaVehiculo';
 import Adjuntos from '../ui/Adjuntos';
 import HojaCarpeta from '../ui/HojaCarpeta';
 import { PanelDiagnostico } from '../ui/PanelDiagnostico';
@@ -32,7 +33,7 @@ export function Renglones({ x, total }) {
 
 export default function Orden({ id }) {
   const r = useDato('repairs').find(x => x.id === id);
-  const clients = useDato('clients');
+  const clients = useDato('clients'), repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const config = useDato('config');
   const budgets = useDato('budgets');
   const emite = !!useServidor().factura;
@@ -47,6 +48,8 @@ export default function Orden({ id }) {
   const cobro = estadoCobro(r), saldo = saldoDe(r), total = totalDe(r), aCobrar = totalACobrar(r);
   const facturaPendiente = faltaFacturar(r, clients);
   const cerrar = () => setHoja('');
+  const auto = vehiculoDe(r, vehicles) || (r.plate ? { sinFicha: true, plate: r.plate, make: r.vehicle || '', clientName: r.clientName || '' } : null);
+  const antes = auto ? historialDe(auto, repairs, vehicles).filter(x => x.id !== id).length : 0;
   const nombre = (r.clientName || '').split(' ')[0];
   const aviso = mensajeListo(r);
 
@@ -72,6 +75,7 @@ export default function Orden({ id }) {
               {ESTADOS.map((e, i) => <button key={e.id} className={e === estado ? 'actual' : i < ESTADOS.indexOf(estado) ? 'hecho' : ''} aria-current={e === estado ? 'step' : undefined} onClick={() => e !== estado && (e.id === 'entregado' ? setHoja('entrega') : hacer(() => actualizarOrden(id, { status: e.id }), e.paso))}>{e.paso}</button>)}
             </div>
             {r.notes && <p className="nota-caja">{r.notes}</p>}
+            {antes > 0 && <button className="btn gris ancho" style={{ marginTop: 12 }} onClick={() => setHoja('historial')}><History />Ver historial del auto ({antes})</button>}
           </section>
 
           <PanelTrabajo r={r} />
@@ -134,6 +138,7 @@ export default function Orden({ id }) {
       {accion && <div className="siguiente">{accion}</div>}
 
       <HojaCarpeta b={budgets.find(b => b.id === r.budgetId)} r={r} abierta={hoja === 'carpeta'} cerrar={cerrar} />
+      {auto && <HojaVehiculo v={auto} abierta={hoja === 'historial'} cerrar={cerrar} />}
       <HojaCobro r={r} abierta={hoja === 'cobro'} cerrar={cerrar} />
       <HojaFactura r={r} abierta={hoja === 'factura'} cerrar={cerrar} />
       <HojaEntrega r={r} abierta={hoja === 'entrega'} cerrar={cerrar} />

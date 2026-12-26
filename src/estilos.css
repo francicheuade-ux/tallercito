@@ -599,11 +599,21 @@ button.fila:hover{background:#FAFBFC}
 .del-taller h2+ul{margin-bottom:14px} .del-taller ul:last-child{margin-bottom:0} .del-taller ul{list-style:none} .del-taller li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--linea)} .del-taller li:first-child{border-top:0} .del-taller li span{min-width:0;overflow-wrap:anywhere} .del-taller b{display:block;font-weight:560} .del-taller small{color:var(--suave);font-size:14px} .del-taller .ok b{color:var(--suave);text-decoration:line-through}
 
 /* Hablar */
-.oyendo{display:grid;justify-items:center;gap:16px;padding:12px 0 6px;text-align:center}
-.oido{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--azul);color:#fff;animation:oido 1.4s ease-out infinite} .oido svg{width:46px;height:46px}
-@keyframes oido{from{box-shadow:0 0 0 0 rgba(31,71,224,.4)}to{box-shadow:0 0 0 26px rgba(31,71,224,0)}}
+.oyendo{position:relative;z-index:0;display:grid;justify-items:center;gap:16px;padding:12px 0 6px;text-align:center}
+.oido{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--azul);color:#fff;position:relative} .oido::before{content:'';position:absolute;inset:0;border-radius:50%;background:var(--azul);z-index:-1;animation:oido 1.4s ease-out infinite} .oido svg{width:46px;height:46px}
+@keyframes oido{from{transform:none;opacity:.4}to{transform:scale(1.45);opacity:0}}
 .dicho{font-size:22px;font-weight:600;line-height:1.3;min-height:58px;text-wrap:balance;overflow-wrap:anywhere} .oyendo .btn{width:100%}
 .partes{display:grid;gap:10px} .partes>div{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 8px 10px 14px;border-radius:16px;background:var(--hundido)} .partes select{border:0;background:none;min-height:44px;font-weight:620;font-size:16px;color:var(--suave)} .partes input{grid-column:1/-1;margin-right:6px;min-width:0;min-height:48px;border:0;border-radius:11px;padding:0 12px;font-size:17px;background:var(--papel)}
+.partes small{grid-column:1/-1;font-size:14px;color:var(--suave);overflow-wrap:anywhere}
 .partes .hecho select,.partes .terminar select{color:var(--verde)} .partes .falta select{color:var(--ambar)} .partes .tarea select,.partes .arrancar select{color:var(--azul-osc)}
-@media(prefers-reduced-motion:reduce){.oido{animation:none}}
+@media(prefers-reduced-motion:reduce){.oido::before{animation:none}}
 .dictado textarea{min-height:76px} .dictado .primario{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px var(--papel)} .dictado .primario:disabled{opacity:1;background:var(--hundido);color:var(--suave)}
+
+/* Qué se le hizo a un auto */
+.antes{list-style:none} .antes li{border-top:1px solid var(--linea)} .antes li:first-child{border-top:0}
+.antes li>*{display:grid;gap:3px;width:100%;text-align:left;padding:11px 0;min-height:48px} .antes b{font-weight:600;font-size:17px;line-height:1.3;white-space:pre-line} .antes span{color:var(--suave);overflow-wrap:anywhere} .antes .cuando{font-size:14px}
+.editor.corto .editor-campos.pila{grid-template-columns:minmax(0,1fr);max-width:620px} .editor.corto .editor-campos>:nth-child(3){grid-column:auto;grid-row:auto}
+.mec-repuestos>div{align-items:center}
+/* Con el dedo, nada mide menos de 44. */
+@media(pointer:coarse){.pestanas button,.btn.chico,.enlace,.opciones button,.cam-descartar{min-height:44px}}
+.detalle+.enlace{margin-left:-4px} .hoja .grupo-titulo{padding-inline:0;margin-inline:0}

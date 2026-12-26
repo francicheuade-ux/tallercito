@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck, History, User } from 'lucide-react';
+import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck, History } from 'lucide-react';
 import { useDato, leer } from '../nucleo/almacen';
 import { guardarProducto, ajustarVarios, actualizarOrden } from '../nucleo/acciones';
 import { prenderCamara } from '../nucleo/camara';
@@ -7,7 +7,7 @@ import { prepararCodigos, leerCodigo, prepararPatentes, soltarLectores, leerPate
 import { formatearPatente, normalizarPatente, descripcionVehiculo, plata, num, aFecha, codigoDe, esPagina } from '../nucleo/reglas';
 import { Patente, Contador, Campo, Plata } from './piezas';
 import HojaVehiculo from './HojaVehiculo';
-import { historialDe } from '../nucleo/proceso';
+import { abiertaDe, historialDe } from '../nucleo/proceso';
 import { avisar, hacer } from './avisos';
 import { ir } from './ruta';
 
@@ -268,7 +268,7 @@ export default function Escaner({ cerrar, contexto }) {
 
   // ── Patente encontrada ──
   const vehiculo = placa ? vehicles.find(v => normalizarPatente(v.plate) === placa) : null;
-  const ordenAbierta = placa ? repairs.find(r => normalizarPatente(r.plate) === placa && r.status !== 'entregado') : null;
+  const ordenAbierta = placa ? abiertaDe(placa, repairs) : null;
   const hechos = placa ? historialDe(vehiculo || { plate: placa }, repairs, vehicles) : [], historial = hechos.length;
   const ficha = vehiculo || (historial ? { sinFicha: true, plate: placa, make: hechos[0].vehicle || '', clientName: hechos[0].clientName || '' } : null);
   const textoBoton = destinoActual === 'contar' ? 'Dejar estas cantidades' : destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
@@ -403,14 +403,14 @@ export default function Escaner({ cerrar, contexto }) {
             <div>
               <p className="titulo">{ficha ? (descripcionVehiculo(ficha) || 'Vehículo').replace(/\s+/g, ' ') : 'Auto nuevo'}</p>
               <p className="detalle">{ficha ? [ficha.clientName || 'Sin cliente asignado', ficha.interno && `interno ${ficha.interno}`].filter(Boolean).join(', ') : 'Nunca pasó por el taller'}</p>
-              {historial > 0 && <p className="detalle">{historial === 1 ? '1 trabajo en el historial' : `${historial} trabajos en el historial`}</p>}
+              {vehiculo?.clientId && <button className="enlace" onClick={() => { cerrar(); ir('cliente', vehiculo.clientId); }}>Ver el cliente</button>}
             </div>
           </div>
           <div className="cam-acciones columna">
-            {ordenAbierta && <button className="btn primario" onClick={() => { cerrar(); ir('orden', ordenAbierta.id); }}>Ver la orden abierta</button>}
-            <button className={`btn ${ordenAbierta ? '' : 'primario'}`} onClick={() => { cerrar(); ir('orden', 'nueva', placa); }}>Abrir orden nueva</button>
-            {ficha && <button className="btn" onClick={() => setVerAuto(true)}><History />Historial del auto</button>}
-            {vehiculo?.clientId && <button className="btn" onClick={() => { cerrar(); ir('cliente', vehiculo.clientId); }}><User />Ver el cliente</button>}
+            {ordenAbierta ? <button className="btn primario" onClick={() => { cerrar(); ir('orden', ordenAbierta.id); }}>Seguir con la orden abierta</button>
+              : <button className="btn primario" onClick={() => { cerrar(); ir('orden', 'nueva', placa); }}>Anotar un trabajo</button>}
+            {ordenAbierta && <button className="btn" onClick={() => { cerrar(); ir('orden', 'nueva', placa); }}>Anotar otro trabajo</button>}
+            {ficha && <button className="btn" onClick={() => setVerAuto(true)}><History />{historial ? `Ver historial (${historial})` : 'Ver ficha del auto'}</button>}
           </div>
           <button className="cam-descartar" onClick={() => { rechazadas.current.add(placa); setPlaca(''); }}>No es esta, leer de nuevo</button>
           <HojaVehiculo v={ficha} abierta={verAuto} cerrar={() => setVerAuto(false)} alIr={cerrar} />

@@ -76,3 +76,24 @@ export function rendimiento({ repairs, inventory, mecanicos, mes }) {
 
 export const mensajePedido = (proveedor, items) => mensaje('pedido', { proveedor, lista: items.map(p => `• ${p.pedir} × ${p.name}${p.barcode ? ` (${p.barcode})` : ''}`).join('\n') });
 export { plata };
+
+// Un trabajo contado en dos renglones, aunque se haya anotado poquito.
+export function queSeHizo(r) {
+  const hechas = (r.tareas || []).filter(t => t.ok).map(t => t.t), repuestos = [...(r.partsUsed || []).map(p => p.name), ...(r.extras || []).map(e => e.desc)].filter(Boolean);
+  const partes = [r.description?.trim(), hechas.join(', '), repuestos.length && `Repuestos: ${repuestos.join(', ')}`].filter(Boolean);
+  return { titulo: partes[0] || 'Sin detalle', detalle: partes.slice(1).join('. ') };
+}
+// "Ford Ranger 2020" escrito de corrido.
+const DOBLES = ['Alfa Romeo', 'Mercedes-Benz', 'Land Rover', 'Great Wall'];
+export function partirAuto(texto) {
+  const limpio = texto.trim().replace(/\s+/g, ' '), doble = DOBLES.find(m => new RegExp(`^${m.replace(/[ -]/, '[ -]')}(?= |$)`, 'i').test(limpio));
+  const p = (doble ? limpio.slice(doble.length) : limpio).trim().split(' ').filter(Boolean), make = doble || p.shift() || '';
+  // El Peugeot 2008 es un modelo, no un año.
+  const esModelo = p.length === 1 && p[0] === '2008' && /^peugeot$/i.test(make);
+  const year = !esModelo && /^(19|20)\d\d$/.test(p.at(-1) || '') ? p.pop() : '';
+  return { make, model: p.join(' '), year };
+}
+// Si un auto tiene más de una orden sin entregar, la que se está trabajando; entre iguales, la última.
+const TURNO = { en_proceso: 0, listo: 2 };
+export const abiertaDe = (placa, repairs) => repairs.filter(r => r.status !== 'entregado' && normalizarPatente(r.plate) === normalizarPatente(placa))
+  .sort((a, b) => (TURNO[a.status] ?? 1) - (TURNO[b.status] ?? 1) || aFecha(b.date) - aFecha(a.date))[0];

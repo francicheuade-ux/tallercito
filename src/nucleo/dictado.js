@@ -31,13 +31,24 @@ const delAuto = r => palabras(r?.vehicle).filter(p => p.length > 2 && !/^\d+$/.t
 const soloAuto = (t, r) => { const n = [...delAuto(r), 'el', 'la', 'con', 'de', 'del', 'en', 'auto', 'camioneta', 'trabajo', 'todo', 'a', 'interno', String(r?.interno || '')]; return palabras(t).every(p => n.includes(p)); };
 
 const raiz = p => p.slice(0, 5);
-const COMUNES = ['para', 'cambi', 'revis', 'hacer', 'poner', 'todo', 'todos', 'todas', 'delan', 'trase'];
+const COMUNES = ['para', 'cambi', 'revis', 'hacer', 'poner', 'todo', 'todos', 'todas'];
 const claves = t => palabras(t).filter(p => p.length > 3).map(raiz).filter(p => !COMUNES.includes(p));
+const LADOS = [['delan', 'trase'], ['izqui', 'derec'], ['cambi', 'revis']];
+// Qué tarea pendiente es la que se acaba de contar. Ante la duda, ninguna: es peor tildar la que no se hizo.
 export function tareaDe(texto, tareas) {
-  const dicho = claves(texto);
-  let mejor = -1, puntos = 0.49;
-  (tareas || []).forEach((t, i) => { const c = claves(t.t); if (t.ok || !c.length) return; const p = c.filter(x => dicho.includes(x)).length / c.length; if (p > puntos) { puntos = p; mejor = i; } });
-  return mejor;
+  const dicho = claves(texto), tiene = (t, x) => palabras(t).some(p => raiz(p) === x);
+  const choca = t => LADOS.some(([a, b]) => (tiene(texto, a) && !tiene(texto, b) && tiene(t, b) && !tiene(t, a)) || (tiene(texto, b) && !tiene(texto, a) && tiene(t, a) && !tiene(t, b)));
+  const van = (tareas || []).map((t, i) => ({ i, t: t.t, ok: t.ok, c: claves(t.t) })).filter(x => !x.ok && x.c.length && !choca(x.t));
+  const justas = van.filter(x => x.c.every(k => dicho.includes(k))).sort((a, b) => b.c.length - a.c.length);
+  if (justas.length) return justas[0].i;
+  // Dicho más corto que la tarea ("cambié pastillas" por "pastillas de freno"): vale si es la única y no son dos trabajos en uno.
+  const cortas = dicho.length ? van.filter(x => dicho.every(k => x.c.includes(k))) : [];
+  return cortas.length === 1 && !/ (?:y|e) |,/.test(cortas[0].t) ? cortas[0].i : -1;
+}
+
+export function queTilda(partes, tareas) {
+  const quedan = (tareas || []).map(t => ({ ...t }));
+  return partes.map(p => { const i = p.tipo === 'hecho' ? tareaDe(p.t, quedan) : -1; if (i < 0) return ''; quedan[i].ok = true; return quedan[i].t; });
 }
 
 function clasificar(pedazo, r) {
@@ -64,8 +75,10 @@ export function interpretar(texto, r) {
 }
 
 // De qué auto habla: por el modelo, la patente o el interno. Si hay dos iguales, no adivina.
+// "Uno" y "punto" también son palabras de todos los días: valen como auto solo si se dice "el uno" o "fiat uno".
+const COMUN = ['uno', 'punto', 'tipo'];
 export function autoDicho(texto, ordenes) {
-  const t = palabras(texto), junto = t.join('').toUpperCase(), interno = llano(texto).match(/interno (?:numero )?(\w+)/)?.[1];
+  const t = palabras(texto).filter((p, i, l) => !COMUN.includes(p) || ['fiat', ...(p === 'tipo' ? [] : ['el', 'al', 'del'])].includes(l[i - 1]) && !['de', 'por'].includes(l[i + 1])), junto = palabras(texto).join('').toUpperCase(), interno = llano(texto).match(/interno (?:numero )?(\w+)/)?.[1];
   const con = ordenes.map(r => ({ r, n: (normalizarPatente(r.plate).length > 5 && junto.includes(normalizarPatente(r.plate)) ? 10 : 0) + (interno && llano(String(r.interno || '')) === interno ? 5 : 0) + delAuto(r).filter(p => t.includes(p)).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
   return con.length && con[0].n > (con[1]?.n || 0) ? con[0].r : null;
 }

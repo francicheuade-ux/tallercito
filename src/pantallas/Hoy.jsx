@@ -3,7 +3,7 @@ import { useDato } from '../nucleo/almacen';
 import { actualizarOrden, faltaResuelta, pasarATaller, respuestaVista } from '../nucleo/acciones';
 import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
 import { respuestas } from '../nucleo/aprobacion';
-import { corriendo, mensajeListo } from '../nucleo/proceso';
+import { corriendo, mensajeListo, queSeHizo } from '../nucleo/proceso';
 import { mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { paraReclamar, trabajosOrganismo } from '../nucleo/seguimiento';
 import { Boton, Cabecera, Patente, Vacio } from '../ui/piezas';
@@ -19,6 +19,8 @@ export default function Hoy({ nuevo }) {
   const llamar = porCliente(paraLlamar({ vehicles, repairs, taller }));
   const reponer = useDato('inventory').filter(bajo);
   const pedidos = repairs.filter(r => r.status !== 'entregado').flatMap(r => (r.faltan || []).map((x, i) => ({ r, x, i })).filter(p => !p.x.ok));
+  // Se puede guardar sin precio. Esto lo recuerda un mes, sin obligar.
+  const sinPrecio = repairs.filter(r => ['listo', 'entregado'].includes(estadoDe(r).id) && !r.historico && !r.sinPrecio && !totalACobrar(r) && diasDesde(r.entregadoEn || r.listoEn || r.date) <= 30);
   const viejoPrimero = (a, b) => aFecha(a.date) - aFecha(b.date);
   const de = s => repairs.filter(r => estadoDe(r).id === s).sort(viejoPrimero);
   const siguen = [...de('en_proceso'), ...de('pendiente')], listos = de('listo');
@@ -27,7 +29,7 @@ export default function Hoy({ nuevo }) {
   const deudas = repairs.filter(r => r.status === 'entregado' && saldoDe(r) > 0 && !ordenDeOrganismo(r, clients)).sort(viejoPrimero);
   const contestaron = respuestas(budgets, useDato('aprobaciones'));
   const tel = r => clients.find(c => c.id === r.clientId)?.phone || r.clientPhone;
-  const autos = contestaron.length + turnos.length + siguen.length + listos.length, tramites = pedidos.length + avisos.length + deudas.length + reponer.length + llamar.length;
+  const autos = contestaron.length + turnos.length + siguen.length + listos.length, tramites = pedidos.length + sinPrecio.length + avisos.length + deudas.length + reponer.length + llamar.length;
 
   return (
     <>
@@ -65,6 +67,9 @@ export default function Hoy({ nuevo }) {
           <div className="pila">
             <Bloque titulo="Repuestos que pidieron" n={pedidos.length} ver={() => ir('taller')}>
               {pedidos.slice(0, TOPE).map(({ r, x, i }) => <Fila key={`${r.id}-${i}`} r={r} titulo={x.t} detalle={`${x.quien} lo pidió ${hace(x.fecha)}`}><Boton className="btn chico" alTocar={() => faltaResuelta(r.id, i)} exito="Marcado: ya está">Ya está</Boton></Fila>)}
+            </Bloque>
+            <Bloque titulo="Quedaron sin precio" n={sinPrecio.length} ver={() => ir('taller')}>
+              {sinPrecio.slice(0, TOPE).map(r => <Fila key={r.id} r={r} detalle={queSeHizo(r).titulo}><Boton className="btn chico" alTocar={() => actualizarOrden(r.id, { sinPrecio: true })} exito="Queda sin precio">No lleva precio</Boton></Fila>)}
             </Bloque>
             <Bloque titulo="Municipalidad" n={avisos.length} ver={() => ir('oc')}>{avisos.slice(0, TOPE).map(o => <FilaAviso key={o.id} o={o} />)}</Bloque>
             <Bloque titulo="Para cobrar" n={deudas.length} ver={() => ir('plata', 'cobrar')}>

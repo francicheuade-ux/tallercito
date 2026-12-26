@@ -28,7 +28,8 @@ export const useListo = () => useSyncExternalStore(alCambiar, () => BASICAS.ever
 // ── Valores especiales que resuelve la base ──
 export const AHORA = { __op: 'ahora' };
 export const sumar = n => ({ __op: 'sumar', n });
-export const agregar = v => ({ __op: 'agregar', v });
+export const agregar = (...v) => ({ __op: 'agregar', v });
+export const quitar = (...v) => ({ __op: 'quitar', v });
 
 let motor;
 export const nuevoId = tabla => motor.nuevoId(tabla);

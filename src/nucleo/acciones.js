@@ -1,5 +1,6 @@
 // Todo lo que cambia datos pasa por acá. Cada acción arma su lista de cambios y se aplica junta.
-import { leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
+import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
+import { nuevaClave, ultimaDe } from './aprobacion';
 import { baseDe } from './trabajos';
 import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num } from './reglas';
 
@@ -167,7 +168,23 @@ export function duplicarPresupuesto(b) {
   return crearPresupuesto(copia);
 }
 
+// ── Aprobación del cliente: ver api/presupuesto.js ──
+// Al mandar uno nuevo, el link anterior deja de servir. Lo que ya aprobó queda guardado.
+const anularLinks = id => leer().aprobaciones.filter(a => a.budgetId === id && !a.anulado && a.respuesta !== 'si').map(a => ({ update: `aprobaciones/${a.id}`, datos: { anulado: true } }));
+export async function mandarAAprobar(b, datos) {
+  const id = nuevaClave(), viejos = anularLinks(b.id);
+  await aplicar([{ set: `aprobaciones/${id}`, datos: { budgetId: b.id, datos, total: JSON.parse(datos).total, respuesta: '', enviado: new Date().toISOString(), createdBy: quien() } }]);
+  // Se abre una vez como lo haría el cliente: no se ofrece un link que no anda.
+  const anda = demo || await fetch(`/api/presupuesto?t=${id}`, { signal: AbortSignal.timeout(20000) }).then(r => r.ok, () => false);
+  if (!anda) { await aplicar([{ borrar: `aprobaciones/${id}` }]); throw new Error('No se pudo preparar el link. Revisá la señal y probá de nuevo.'); }
+  if (viejos.length) await aplicar(viejos);
+  return id;
+}
+export const respuestaVista = id => aplicar([{ update: `aprobaciones/${id}`, datos: { visto: true } }]);
+export const borrarPresupuesto = id => aplicar([{ borrar: `budgets/${id}` }, ...leer().aprobaciones.filter(a => a.budgetId === id).map(a => ({ borrar: `aprobaciones/${a.id}` }))]);
+
 export async function pasarATaller(b) {
+  const ok = ultimaDe(b, leer().aprobaciones);
   const extras = (b.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }));
   const tareas = [...new Set((b.trabajos || []).flatMap(t => buscarEn('jobs', t)?.tareas || leer().jobs.find(j => j.base === t)?.tareas || baseDe(t)?.tareas || []))];
   return crearOrden({
@@ -175,8 +192,9 @@ export async function pasarATaller(b) {
     plate: b.plate || '', vehicle: b.vehicle || '', km: b.km || '', clientId: b.clientId || '', clientName: b.clientName || '', clientPhone: b.clientPhone || '',
     vehicleId: b.vehicleId || '', interno: b.interno || '', dependencia: b.dependencia || '', description: b.description || '', notes: b.notes || '',
     partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0,
+    ...(ok?.respuesta === 'si' ? { aprobado: { nombre: ok.nombre, fecha: ok.fecha, total: ok.total } } : {}),
     budgetId: b.id, budgetNumber: b.budgetNumber || '', oc: b.oc || null, ...(b.oc?.monto ? { montoOC: b.oc.monto } : {}),
-  }, (repairId, orderNumber) => [{ update: `budgets/${b.id}`, datos: { estado: 'trabajo', repairId, orderNumber } }]);
+  }, (repairId, orderNumber) => [{ update: `budgets/${b.id}`, datos: { estado: 'trabajo', repairId, orderNumber } }, ...anularLinks(b.id)]);
 }
 
 // ── Clientes y vehículos ──

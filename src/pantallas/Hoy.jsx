@@ -1,7 +1,8 @@
 import { MessageCircle, Plus, Search, Sun } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { actualizarOrden } from '../nucleo/acciones';
+import { actualizarOrden, pasarATaller, respuestaVista } from '../nucleo/acciones';
 import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, formatearPatente, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
+import { respuestas } from '../nucleo/aprobacion';
 import { corriendo } from '../nucleo/proceso';
 import { mensajeServices, paraLlamar, porCliente } from '../nucleo/service';
 import { paraReclamar, trabajosOrganismo } from '../nucleo/seguimiento';
@@ -23,8 +24,9 @@ export default function Hoy({ nuevo }) {
   const avisos = paraReclamar(trabajosOrganismo({ budgets, repairs, clients }));
   // Lo de la municipalidad ya sale en sus avisos: acá van los particulares.
   const deudas = repairs.filter(r => r.status === 'entregado' && saldoDe(r) > 0 && !ordenDeOrganismo(r, clients)).sort(viejoPrimero);
+  const contestaron = respuestas(budgets, useDato('aprobaciones'));
   const tel = r => clients.find(c => c.id === r.clientId)?.phone || r.clientPhone;
-  const autos = turnos.length + siguen.length + listos.length, tramites = avisos.length + deudas.length + reponer.length + llamar.length;
+  const autos = contestaron.length + turnos.length + siguen.length + listos.length, tramites = avisos.length + deudas.length + reponer.length + llamar.length;
 
   return (
     <>
@@ -35,6 +37,13 @@ export default function Hoy({ nuevo }) {
       {!autos && !tramites ? <Vacio icono={Sun} titulo="No hay nada pendiente"><p>Cuando entre un auto o haya algo para cobrar, aparece acá.</p><button className="btn primario" onClick={() => ir('orden', 'nueva')}>Entra un auto</button></Vacio> : (
         <div className="hoy">
           <div className="pila">
+            <Bloque titulo="Te contestaron" n={contestaron.length} ver={() => ir('presupuestos')}>
+              {contestaron.slice(0, TOPE).map(({ b, a }) => (
+                <div className="fila con-accion" key={a.id}>
+                  <button className="medio" onClick={() => ir('presupuesto', b.id)}><span className="t">{b.vehicle || 'Vehículo'} <Patente p={b.plate} /></span><span className="d recorte-2">{a.respuesta === 'si' ? `${a.nombre} aprobó ${plata(a.total)} ${hace(a.fecha)}` : `${b.clientName || 'El cliente'}: por ahora no${a.mensaje ? `. «${a.mensaje}»` : ''}`}</span></button>
+                  {a.respuesta === 'si' ? <Boton className="btn chico" alTocar={() => pasarATaller(b)} exito="Orden abierta" luego={o => ir('orden', o)}>Pasar al taller</Boton> : <Boton className="btn chico" alTocar={() => respuestaVista(a.id)}>Visto</Boton>}
+                </div>))}
+            </Bloque>
             <Bloque titulo="Turnos" n={turnos.length} ver={() => ir('agenda')}>
               {turnos.slice(0, TOPE).map(t => <button className="fila" key={t.id} onClick={() => ir('agenda')}><span className="hora">{t.hora || '—'}</span><span className="medio"><span className="t">{t.vehicle || 'Auto'}</span><span className="d">{[t.motivo, t.clientName].filter(Boolean).join('. ')}</span></span>{t.plate && <span className="fin"><Patente p={t.plate} /></span>}</button>)}
             </Bloque>

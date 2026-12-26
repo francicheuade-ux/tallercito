@@ -2,7 +2,7 @@
 // Cada pantalla se suscribe solo a lo que usa, así un cambio no redibuja todo.
 import { useSyncExternalStore } from 'react';
 
-export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs', 'diagramas', 'modelos'];
+export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs', 'diagramas', 'modelos', 'aprobaciones'];
 // Con estas ya se puede mostrar la primera pantalla.
 const BASICAS = ['repairs', 'clients', 'config'];
 
@@ -33,7 +33,7 @@ export const leerFotos = id => motor.leerFotos(id);
 // ops: { set|update|borrar: 'tabla/id', datos }. contador: suma uno y se lo pasa a ops(n).
 export const aplicar = (ops, contador) => motor.aplicar(ops, contador);
 
-const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+export const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 export const iniciar = async () => {
   motor = await (demo ? import('./motor-demo.js') : import('./motor-firebase.js'));
   motor.conectar();

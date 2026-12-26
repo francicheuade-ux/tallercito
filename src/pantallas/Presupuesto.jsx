@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Copy, FolderOpen, MessageCircle, Pencil, Printer, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { duplicarPresupuesto, borrar, pasarATaller } from '../nucleo/acciones';
+import { duplicarPresupuesto, borrarPresupuesto, pasarATaller } from '../nucleo/acciones';
 import { ETAPAS, etapaDe, totalDe, plata, fechaLarga, esOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, fechaCorta } from '../nucleo/reglas';
 import { imprimirPresupuesto } from '../nucleo/imprimir';
 import { Cabecera, Patente, Boton, Confirmar, Vacio } from '../ui/piezas';
 import HojaOC from '../ui/HojaOC';
 import HojaCarpeta from '../ui/HojaCarpeta';
 import Adjuntos from '../ui/Adjuntos';
+import PanelAprobar from '../ui/PanelAprobar';
 import { avisar } from '../ui/avisos';
 import { ir, reemplazar } from '../ui/ruta';
 import { Renglones } from './Orden';
@@ -45,11 +46,12 @@ export default function Presupuesto({ id }) {
           <section className="panel"><h2>Qué incluye</h2>{b.description && <p style={{ marginBottom: 10, whiteSpace: 'pre-wrap' }}>{b.description}</p>}<Renglones x={b} total={total} />{b.notes && <p className="nota-caja" style={{ marginTop: 12 }}>{b.notes}</p>}</section>
         </div>
         <div className="pila">
+          {!organismo && !orden && <PanelAprobar b={b} empresa={empresa} tel={tel} />}
           <section className="panel">
-            <h2>Enviar</h2>
+            <h2>{organismo || orden ? 'Enviar' : 'Otras formas de enviarlo'}</h2>
             <div className="botones">
               <button className="btn" onClick={() => imprimirPresupuesto(b, empresa) || avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error')}><Printer />Imprimir o PDF</button>
-              {telefonoWhatsApp(tel) && <a className="btn" href={mensajeWhatsApp(tel, texto)} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>}
+              {telefonoWhatsApp(tel) && <a className="btn" href={mensajeWhatsApp(tel, texto)} target="_blank" rel="noreferrer"><MessageCircle />{organismo || orden ? 'WhatsApp' : 'Solo el texto'}</a>}
               {organismo && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
             </div>
           </section>
@@ -70,7 +72,7 @@ export default function Presupuesto({ id }) {
       </div>
       <HojaCarpeta b={b} r={orden} abierta={hoja === 'carpeta'} cerrar={cerrar} />
       <HojaOC b={b} abierta={hoja === 'oc'} cerrar={cerrar} />
-      <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrar('budgets', id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
+      <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrarPresupuesto(id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
     </>
   );
 }

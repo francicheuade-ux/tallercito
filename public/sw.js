@@ -31,6 +31,7 @@ async function archivo(req) {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (e.request.mode === 'navigate') e.respondWith(pagina(e.request));
+  // La página del cliente (presupuesto.html) va siempre directo: si se guardara acá, taparía la app.
+  if (e.request.mode === 'navigate') { if (u.pathname === '/') e.respondWith(pagina(e.request)); }
   else if (/^\/(assets|modelos)\//.test(u.pathname)) e.respondWith(archivo(e.request));
 });

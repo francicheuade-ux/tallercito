@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FileText, Plus } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
+import { ultimaDe } from '../nucleo/aprobacion';
 import { etapaDe, ETAPAS, buscar, plata, totalDe, fechaCorta, aFecha } from '../nucleo/reglas';
 import { Cabecera, Buscador, Pestanas, Patente, Vacio, Estado } from '../ui/piezas';
 import Tabla from '../ui/Tabla';
@@ -8,6 +9,9 @@ import { ir, useCompu } from '../ui/ruta';
 
 export default function Presupuestos() {
   const budgets = useDato('budgets');
+  const aprobaciones = useDato('aprobaciones');
+  // Mientras no entró al taller, manda lo que contestó el cliente.
+  const etapa = b => { const x = etapaDe(b) === 'enviado' && ultimaDe(b, aprobaciones)?.respuesta; return x === 'si' ? <Estado tipo="pago">Lo aprobó</Estado> : x === 'no' ? <Estado tipo="">Por ahora no</Estado> : <Estado tipo={etapaDe(b)}>{ETAPAS.find(e => e.id === etapaDe(b)).titulo}</Estado>; };
   const [q, setQ] = useState('');
   const compu = useCompu();
   const [vista, setVista] = useState('enviado');
@@ -27,14 +31,14 @@ export default function Presupuestos() {
           { id: 'v', t: 'Vehículo', ver: b => <>{b.vehicle || 'Vehículo'}<span className="d">{b.clientName}{b.interno && `, interno ${b.interno}`}</span></>, valor: b => b.vehicle || '' },
           { id: 'd', t: 'Trabajo', ver: b => <span className="recorte">{b.description}</span>, extra: true },
           { id: 'p', t: 'Patente', ver: b => <Patente p={b.plate} />, extra: true },
-          { id: 'e', t: 'Etapa', ver: b => <Estado tipo={etapaDe(b)}>{ETAPAS.find(e => e.id === etapaDe(b)).titulo}</Estado>, valor: b => ETAPAS.findIndex(e => e.id === etapaDe(b)) },
+          { id: 'e', t: 'Etapa', ver: etapa, valor: b => ETAPAS.findIndex(e => e.id === etapaDe(b)) },
           { id: 't', t: 'Total', ver: b => plata(b.oc?.monto || totalDe(b)), valor: b => b.oc?.monto || totalDe(b), num: true }]} />
       ) : (
         <div className="lista">
           {lista.map(b => (
             <button className="fila" key={b.id} onClick={() => ir('presupuesto', b.id)}>
               <span className="medio"><span className="t">{b.vehicle || 'Vehículo'}</span><span className="d">{b.clientName}{b.interno && `, interno ${b.interno}`}. {b.oc?.numero ? `OC ${b.oc.numero}` : `Enviado el ${fechaCorta(b.createdAt || b.date)}`}</span>
-                {(q || vista === 'hechos') && <Estado tipo={etapaDe(b)}>{ETAPAS.find(e => e.id === etapaDe(b)).titulo}</Estado>}</span>
+                {(q || vista === 'hechos' || ultimaDe(b, aprobaciones)?.respuesta) && etapa(b)}</span>
               <span className="fin">{plata(b.oc?.monto || totalDe(b))}<Patente p={b.plate} /></span>
             </button>
           ))}

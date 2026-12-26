@@ -77,6 +77,7 @@ export default function Orden({ id }) {
           <section className="panel">
             <div className="titulo-panel"><h2>Precio</h2><button className="enlace" onClick={() => setHoja('items')}>{total ? 'Cambiar' : 'Cargar'}</button></div>
             {total > 0 || r.partsUsed?.length ? <Renglones x={r} total={total} /> : <p className="suave">Todavía no cargaste repuestos ni mano de obra.</p>}
+            {r.aprobado && <p className="suave chica" style={{ marginTop: 10 }}>{r.aprobado.nombre} aprobó {plata(r.aprobado.total)} el {fechaCorta(r.aprobado.fecha)}.{total > r.aprobado.total && ` Ahora son ${plata(total - r.aprobado.total)} más.`}</p>}
             {aCobrar !== total && aCobrar > 0 && <div className="alerta" style={{ marginTop: 10 }}>{r.montoOC ? 'La orden de compra es por' : 'El total acordado es'} {plata(aCobrar)}: se cobra ese importe.</div>}
             {estado.id !== 'entregado' && <button className="btn gris ancho" style={{ marginTop: 12 }} onClick={() => escanear({ trabajoId: id })}><ScanLine />Escanear repuestos</button>}
           </section>

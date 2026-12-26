@@ -1,29 +1,30 @@
 import { useState } from 'react';
 import { useDato } from '../nucleo/almacen';
 import { guardarVehiculo } from '../nucleo/acciones';
-import { aFecha, descripcionVehiculo, estadoDe, fechaCorta, formatearPatente, hoyISO, normalizarPatente, plata, totalACobrar } from '../nucleo/reglas';
+import { descripcionVehiculo, estadoDe, fechaCorta, formatearPatente, hoyISO, normalizarPatente, plata, totalACobrar } from '../nucleo/reglas';
 import { Hoja, Campo } from './piezas';
 import { hacer, avisar } from './avisos';
 import { ir } from './ruta';
 import { intervalo, proximoService } from '../nucleo/service';
-import { hallazgos, textoHallazgo, vehiculoDe } from '../nucleo/proceso';
+import { hallazgos, textoHallazgo, historialDe } from '../nucleo/proceso';
 
 const kmTxt = km => { const n = Number(String(km).replace(/\D/g, '')); return n ? `${n.toLocaleString('es-AR')} km` : ''; };
 
-export default function HojaVehiculo({ v, abierta, cerrar }) {
-  return <Hoja abierta={abierta} cerrar={cerrar} titulo={v?.id ? descripcionVehiculo(v) || 'Vehículo' : 'Nuevo vehículo'}><Cuerpo key={v?.id || 'nuevo'} v={v || {}} cerrar={cerrar} /></Hoja>;
+export default function HojaVehiculo({ v, abierta, cerrar, alIr }) {
+  return <Hoja abierta={abierta} cerrar={cerrar} titulo={v?.id || v?.sinFicha ? descripcionVehiculo(v) || 'Vehículo' : 'Nuevo vehículo'}><Cuerpo key={v?.id || 'nuevo'} v={v || {}} cerrar={cerrar} alIr={alIr} /></Hoja>;
 }
 
+// sinFicha: hay trabajos con esa patente pero nadie cargó el vehículo. alIr: qué cerrar además al pasar a otra pantalla.
 // De un auto conocido importa primero qué se le hizo; los datos se cambian aparte.
-function Cuerpo({ v, cerrar }) {
+function Cuerpo({ v, cerrar, alIr }) {
   const repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const taller = useDato('config').tallerConfig;
-  const [editar, setEditar] = useState(!v.id);
+  const [editar, setEditar] = useState(!v.id && !v.sinFicha);
   if (editar) return <Form v={v} cerrar={cerrar} />;
-  const hechas = repairs.filter(r => vehiculoDe(r, vehicles)?.id === v.id).sort((a, b) => aFecha(b.date) - aFecha(a.date));
+  const hechas = historialDe(v, repairs, vehicles);
   const toca = v.proximo?.fecha ? v.proximo : proximoService(v, hechas, intervalo(taller));
   const pendientes = hechas[0] ? hallazgos(hechas[0]) : [];
-  const abrir = (...ruta) => { cerrar(); ir(...ruta); };
+  const abrir = (...ruta) => { cerrar(); alIr?.(); ir(...ruta); };
   return (
     <div className="formulario">
       <p className="suave">{[formatearPatente(v.plate), v.clientName, v.km && kmTxt(v.km), v.interno && `interno ${v.interno}`, v.dependencia].filter(Boolean).join(', ')}</p>

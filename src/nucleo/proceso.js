@@ -40,6 +40,8 @@ export const mensajeListo = r => mensaje('listo', { nombre: nombreDe(r), auto: r
 // ── Próximo service ──
 export const mensajeService = v => mensaje('service', { nombre: nombreDe(v), auto: [v.make, v.model].filter(Boolean).join(' ') || 'auto', patente: formatearPatente(v.plate), service: v.proximo.que && v.proximo.que !== 'Service' ? v.proximo.que.charAt(0).toLowerCase() + v.proximo.que.slice(1) : 'el service' });
 export const vehiculoDe = (r, vehicles) => vehicles.find(v => v.id === r.vehicleId) || (r.plate && vehicles.find(v => normalizarPatente(v.plate) === normalizarPatente(r.plate))) || null;
+// Todo lo que se le hizo a un auto, lo último primero. Sin ficha cargada, se busca por la patente.
+export const historialDe = (v, repairs, vehicles) => repairs.filter(r => { const x = vehiculoDe(r, vehicles); return x ? x.id === v.id : !v.id && normalizarPatente(r.plate) === normalizarPatente(v.plate); }).sort((a, b) => aFecha(b.date) - aFecha(a.date));
 
 // ── Reposición ──
 export const cuantoPedir = p => Math.max(1, (Number(p.minStock) || 0) * 2 - (Number(p.quantity) || 0));

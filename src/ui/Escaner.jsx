@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck } from 'lucide-react';
+import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck, History, User } from 'lucide-react';
 import { useDato, leer } from '../nucleo/almacen';
 import { guardarProducto, ajustarVarios, actualizarOrden } from '../nucleo/acciones';
 import { prenderCamara } from '../nucleo/camara';
 import { prepararCodigos, leerCodigo, prepararPatentes, soltarLectores, leerPatente, leerFoto, parecidas } from '../nucleo/lectores';
 import { formatearPatente, normalizarPatente, descripcionVehiculo, plata, num, aFecha, codigoDe, esPagina } from '../nucleo/reglas';
 import { Patente, Contador, Campo, Plata } from './piezas';
+import HojaVehiculo from './HojaVehiculo';
+import { historialDe } from '../nucleo/proceso';
 import { avisar, hacer } from './avisos';
 import { ir } from './ruta';
 
@@ -28,6 +30,7 @@ const pareceP = t => /^([A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3}|[A-Z]\d{3}[A-Z]{3})$
 
 // contexto: { trabajoId } carga a esa orden; { alCodigo } o { alPatente } devuelven una sola lectura.
 export default function Escaner({ cerrar, contexto }) {
+  const [verAuto, setVerAuto] = useState(false);
   const repairs = useDato('repairs'), vehicles = useDato('vehicles');
   const dialogo = useRef(null);
   const video = useRef(null);
@@ -266,7 +269,8 @@ export default function Escaner({ cerrar, contexto }) {
   // ── Patente encontrada ──
   const vehiculo = placa ? vehicles.find(v => normalizarPatente(v.plate) === placa) : null;
   const ordenAbierta = placa ? repairs.find(r => normalizarPatente(r.plate) === placa && r.status !== 'entregado') : null;
-  const historial = placa ? repairs.filter(r => normalizarPatente(r.plate) === placa).length : 0;
+  const hechos = placa ? historialDe(vehiculo || { plate: placa }, repairs, vehicles) : [], historial = hechos.length;
+  const ficha = vehiculo || (historial ? { sinFicha: true, plate: placa, make: hechos[0].vehicle || '', clientName: hechos[0].clientName || '' } : null);
   const textoBoton = destinoActual === 'contar' ? 'Dejar estas cantidades' : destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
     : trabajoDestino ? `Cargar a ${formatearPatente(trabajoDestino.plate) || trabajoDestino.orderNumber}` : 'Elegí dónde van';
 
@@ -280,7 +284,7 @@ export default function Escaner({ cerrar, contexto }) {
   const conCamara = !['permiso', 'error'].includes(camara.estado);
 
   return (
-    <dialog ref={dialogo} className="cam" aria-label="Escáner" onCancel={e => { e.preventDefault(); cerrar(); }}>
+    <dialog ref={dialogo} className="cam" aria-label="Escáner" onCancel={e => { if (e.target !== dialogo.current) return; e.preventDefault(); cerrar(); }}>
       <video ref={video} className="cam-video" playsInline muted autoPlay onClick={() => cam.current?.enfocar()} />
 
       <div className="cam-arriba">
@@ -397,17 +401,19 @@ export default function Escaner({ cerrar, contexto }) {
           <div className="cam-patente">
             <Patente p={formatearPatente(placa)} grande />
             <div>
-              <p className="titulo">{vehiculo ? (descripcionVehiculo(vehiculo) || 'Vehículo').replace(/\s+/g, ' ') : 'Auto nuevo'}</p>
-              <p className="detalle">{vehiculo ? [vehiculo.clientName || 'Sin cliente asignado', vehiculo.interno && `interno ${vehiculo.interno}`].filter(Boolean).join(', ') : 'Nunca pasó por el taller'}</p>
+              <p className="titulo">{ficha ? (descripcionVehiculo(ficha) || 'Vehículo').replace(/\s+/g, ' ') : 'Auto nuevo'}</p>
+              <p className="detalle">{ficha ? [ficha.clientName || 'Sin cliente asignado', ficha.interno && `interno ${ficha.interno}`].filter(Boolean).join(', ') : 'Nunca pasó por el taller'}</p>
               {historial > 0 && <p className="detalle">{historial === 1 ? '1 trabajo en el historial' : `${historial} trabajos en el historial`}</p>}
             </div>
           </div>
           <div className="cam-acciones columna">
             {ordenAbierta && <button className="btn primario" onClick={() => { cerrar(); ir('orden', ordenAbierta.id); }}>Ver la orden abierta</button>}
             <button className={`btn ${ordenAbierta ? '' : 'primario'}`} onClick={() => { cerrar(); ir('orden', 'nueva', placa); }}>Abrir orden nueva</button>
-            {vehiculo?.clientId && <button className="btn" onClick={() => { cerrar(); ir('cliente', vehiculo.clientId); }}>Ver cliente e historial</button>}
+            {ficha && <button className="btn" onClick={() => setVerAuto(true)}><History />Historial del auto</button>}
+            {vehiculo?.clientId && <button className="btn" onClick={() => { cerrar(); ir('cliente', vehiculo.clientId); }}><User />Ver el cliente</button>}
           </div>
           <button className="cam-descartar" onClick={() => { rechazadas.current.add(placa); setPlaca(''); }}>No es esta, leer de nuevo</button>
+          <HojaVehiculo v={ficha} abierta={verAuto} cerrar={() => setVerAuto(false)} alIr={cerrar} />
         </div>
       )}
     </dialog>

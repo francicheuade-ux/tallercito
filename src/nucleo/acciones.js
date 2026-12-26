@@ -2,9 +2,10 @@
 import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, cifrarClave } from './almacen';
 import { nuevaClave, ultimaDe } from './aprobacion';
 import { baseDe } from './trabajos';
+import { tareaDe } from './dictado';
 import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num } from './reglas';
 
-const quien = () => leer().sesion?.name || '';
+const quien = () => (leer().modo && leer().mecanico) || leer().sesion?.name || '';
 const buscarEn = (tabla, id) => leer()[tabla].find(x => x.id === id);
 
 // ── Stock ──
@@ -77,6 +78,47 @@ export async function actualizarOrden(id, cambios) {
   const ops = [{ update: `repairs/${id}`, datos }];
   if (cambios.partsUsed) ops.push(...diferenciaStock(r.partsUsed, cambios.partsUsed, `Orden ${r.orderNumber || ''}`));
   await aplicar(ops);
+}
+
+// ── El reloj de cada mecánico ──
+const cerrarReloj = (r, nombre, ahora) => (r.tiempos || []).map(t => (t.hasta || (nombre && t.quien !== nombre) ? t : { ...t, hasta: ahora }));
+export const relojDe = (r, nombre) => (r.tiempos || []).find(t => !t.hasta && t.quien === nombre);
+const conReloj = (r, nombre, ahora) => ({
+  tiempos: [...cerrarReloj(r, nombre, ahora), { quien: nombre, desde: ahora }],
+  ...(r.status === 'pendiente' ? { status: 'en_proceso' } : {}), ...(r.mecanico ? {} : { mecanico: nombre }),
+});
+// Nadie trabaja en dos autos a la vez: al arrancar uno, se paran los suyos en los demás.
+const pararOtros = (id, nombre, ahora) => leer().repairs.filter(r => r.id !== id && relojDe(r, nombre)).map(r => ({ update: `repairs/${r.id}`, datos: { tiempos: cerrarReloj(r, nombre, ahora) } }));
+export function arrancarReloj(id, nombre) {
+  const ahora = new Date().toISOString();
+  return aplicar([...pararOtros(id, nombre, ahora), { update: `repairs/${id}`, datos: { ...conReloj(buscarEn('repairs', id), nombre, ahora), updatedBy: quien() } }]);
+}
+export const pararReloj = (id, nombre) => aplicar([{ update: `repairs/${id}`, datos: { tiempos: cerrarReloj(buscarEn('repairs', id), nombre, new Date().toISOString()), updatedBy: quien() } }]);
+
+// Lo dictado entra todo junto. partes: [{ tipo, t }], ver dictado.js.
+export function guardarDictado(id, partes, nombre = quien()) {
+  const r = buscarEn('repairs', id), ahora = new Date().toISOString(), hay = tipo => partes.some(p => p.tipo === tipo);
+  const de = tipo => partes.filter(p => p.tipo === tipo && p.t.trim()).map(p => p.t.trim());
+  const firma = t => ({ t, quien: nombre, fecha: ahora });
+  const tareas = [...(r.tareas || [])], c = { updatedBy: quien(), ...(leer().modo && !r.mecanico ? { mecanico: nombre } : {}) };
+  de('hecho').forEach(t => { const i = tareaDe(t, tareas); if (i >= 0) tareas[i] = { ...tareas[i], ok: true }; else tareas.push({ t, ok: true }); });
+  de('tarea').forEach(t => tareas.push({ t, ok: false }));
+  if (hay('hecho') || hay('tarea')) c.tareas = tareas;
+  if (de('falta').length) c.faltan = [...(r.faltan || []), ...de('falta').map(firma)];
+  if (de('nota').length) c.anotado = [...(r.anotado || []), ...de('nota').map(firma)];
+  const otros = hay('arrancar') && !hay('terminar') ? pararOtros(id, nombre, ahora) : [];
+  if (hay('terminar')) Object.assign(c, { tiempos: cerrarReloj(r, '', ahora) }, ['pendiente', 'en_proceso'].includes(r.status) ? { status: 'listo', listoEn: AHORA } : {});
+  else if (hay('parar')) c.tiempos = cerrarReloj(r, nombre, ahora);
+  else if (hay('arrancar')) Object.assign(c, conReloj(r, nombre, ahora));
+  return aplicar([...otros, { update: `repairs/${id}`, datos: c }]);
+}
+const cambiarFalta = (id, f) => { const r = buscarEn('repairs', id); return aplicar([{ update: `repairs/${id}`, datos: { faltan: f(r.faltan || []), updatedBy: quien() } }]); };
+export const faltaResuelta = (id, i) => cambiarFalta(id, l => l.map((x, j) => (j === i ? { ...x, ok: true } : x)));
+
+// Un repuesto usado, leído con el escáner: entra en la orden y baja del stock.
+export function usarRepuesto(id, p) {
+  const l = buscarEn('repairs', id).partsUsed || [], i = l.findIndex(x => x.id === p.id);
+  return actualizarOrden(id, { partsUsed: i >= 0 ? l.map((x, j) => (j === i ? { ...x, qty: (Number(x.qty) || 0) + 1 } : x)) : [...l, { id: p.id, name: p.name, qty: 1, cost: p.salePrice || p.cost || 0 }] });
 }
 
 // Solo costos y horas: no toca precios, stock ni cobros.

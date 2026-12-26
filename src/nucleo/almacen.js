@@ -8,9 +8,14 @@ const BASICAS = ['repairs', 'clients', 'config'];
 
 const leerSesion = () => { try { return JSON.parse(localStorage.getItem('tm_session')); } catch { return null; } };
 
+const guardado = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const guardar = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* sin guardar */ } };
+
 let estado = {
   ...Object.fromEntries(TABLAS.map(t => [t, []])),
   config: {}, cargadas: {}, sesion: leerSesion(), error: '',
+  // Modo mecánico: es de este equipo. En la tablet del taller, `mecanico` es quien la está usando.
+  modo: guardado('tm_modo'), mecanico: guardado('tm_mecanico'),
 };
 const oyentes = new Set();
 export const leer = () => estado;
@@ -38,6 +43,9 @@ export const iniciar = async () => {
   motor = await (demo ? import('./motor-demo.js') : import('./motor-firebase.js'));
   motor.conectar();
 };
+
+export const elegirMecanico = mecanico => { guardar('tm_mecanico', mecanico); poner({ mecanico }); };
+export const ponerModo = modo => { guardar('tm_modo', modo); elegirMecanico(''); poner({ modo }); };
 
 // ── Sesión ──
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

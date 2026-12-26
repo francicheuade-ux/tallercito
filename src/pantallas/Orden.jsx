@@ -8,6 +8,7 @@ import { mensajeListo } from '../nucleo/proceso';
 import { imprimirOrden } from '../nucleo/imprimir';
 import { Cabecera, Patente, Estado, Boton, Confirmar, Vacio } from '../ui/piezas';
 import { PanelTrabajo, PanelRevision, HojaEntrega } from '../ui/PanelesOrden';
+import DelTaller from '../ui/DelTaller';
 import Adjuntos from '../ui/Adjuntos';
 import HojaCarpeta from '../ui/HojaCarpeta';
 import { PanelDiagnostico } from '../ui/PanelDiagnostico';
@@ -74,6 +75,7 @@ export default function Orden({ id }) {
           </section>
 
           <PanelTrabajo r={r} />
+          <DelTaller r={r} />
           <PanelDiagnostico r={r} tel={tel} />
 
           <section className="panel">

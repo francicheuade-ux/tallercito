@@ -1,6 +1,6 @@
 import { MessageCircle, Plus, Search, Sun } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { actualizarOrden, pasarATaller, respuestaVista } from '../nucleo/acciones';
+import { actualizarOrden, faltaResuelta, pasarATaller, respuestaVista } from '../nucleo/acciones';
 import { aFecha, bajo, descripcionVehiculo, diasDesde, estadoDe, faltaFacturar, fechaCorta, fechaLarga, hace, hoyISO, mensajeWhatsApp, ordenDeOrganismo, plata, saldoDe, telefonoWhatsApp, totalACobrar } from '../nucleo/reglas';
 import { respuestas } from '../nucleo/aprobacion';
 import { corriendo, mensajeListo } from '../nucleo/proceso';
@@ -18,6 +18,7 @@ export default function Hoy({ nuevo }) {
   const vehicles = useDato('vehicles'), taller = useDato('config').tallerConfig;
   const llamar = porCliente(paraLlamar({ vehicles, repairs, taller }));
   const reponer = useDato('inventory').filter(bajo);
+  const pedidos = repairs.filter(r => r.status !== 'entregado').flatMap(r => (r.faltan || []).map((x, i) => ({ r, x, i })).filter(p => !p.x.ok));
   const viejoPrimero = (a, b) => aFecha(a.date) - aFecha(b.date);
   const de = s => repairs.filter(r => estadoDe(r).id === s).sort(viejoPrimero);
   const siguen = [...de('en_proceso'), ...de('pendiente')], listos = de('listo');
@@ -26,7 +27,7 @@ export default function Hoy({ nuevo }) {
   const deudas = repairs.filter(r => r.status === 'entregado' && saldoDe(r) > 0 && !ordenDeOrganismo(r, clients)).sort(viejoPrimero);
   const contestaron = respuestas(budgets, useDato('aprobaciones'));
   const tel = r => clients.find(c => c.id === r.clientId)?.phone || r.clientPhone;
-  const autos = contestaron.length + turnos.length + siguen.length + listos.length, tramites = avisos.length + deudas.length + reponer.length + llamar.length;
+  const autos = contestaron.length + turnos.length + siguen.length + listos.length, tramites = pedidos.length + avisos.length + deudas.length + reponer.length + llamar.length;
 
   return (
     <>
@@ -62,6 +63,9 @@ export default function Hoy({ nuevo }) {
             </Bloque>
           </div>
           <div className="pila">
+            <Bloque titulo="Repuestos que pidieron" n={pedidos.length} ver={() => ir('taller')}>
+              {pedidos.slice(0, TOPE).map(({ r, x, i }) => <Fila key={`${r.id}-${i}`} r={r} titulo={x.t} detalle={`${x.quien} lo pidió ${hace(x.fecha)}`}><Boton className="btn chico" alTocar={() => faltaResuelta(r.id, i)} exito="Marcado: ya está">Ya está</Boton></Fila>)}
+            </Bloque>
             <Bloque titulo="Municipalidad" n={avisos.length} ver={() => ir('oc')}>{avisos.slice(0, TOPE).map(o => <FilaAviso key={o.id} o={o} />)}</Bloque>
             <Bloque titulo="Para cobrar" n={deudas.length} ver={() => ir('plata', 'cobrar')}>
               {deudas.slice(0, TOPE).map(r => <button className="fila" key={r.id} onClick={() => ir('orden', r.id)}><span className="medio"><span className="t">{r.clientName || 'Sin cliente'}</span><span className="d">{r.vehicle}, {r.entregadoEn ? `entregado ${hace(r.entregadoEn)}` : `entró hace ${diasDesde(r.date)} días`}</span></span><span className="fin negativo">{plata(saldoDe(r))}</span></button>)}
@@ -97,10 +101,10 @@ function Bloque({ titulo, n, ver, vacio, children }) {
   );
 }
 
-function Fila({ r, detalle, children }) {
+function Fila({ r, titulo, detalle, children }) {
   return (
     <div className="fila con-accion">
-      <button className="medio" onClick={() => ir('orden', r.id)}><span className="t">{r.vehicle || 'Vehículo'} <Patente p={r.plate} /></span><span className="d recorte-2">{detalle}</span></button>
+      <button className="medio" onClick={() => ir('orden', r.id)}><span className="t">{titulo || r.vehicle || 'Vehículo'} {!titulo && <Patente p={r.plate} />}</span><span className="d recorte-2">{titulo && `${r.vehicle || 'Vehículo'}. `}{detalle}</span></button>
       {children}
     </div>
   );

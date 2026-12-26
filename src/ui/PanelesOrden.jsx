@@ -9,6 +9,7 @@ import { esService } from '../nucleo/trabajos';
 import { intervalo } from '../nucleo/service';
 import { Boton, Campo, Estado, Hoja } from './piezas';
 import { avisar, hacer } from './avisos';
+import { BotonHablar } from './Hablar';
 import { ir } from './ruta';
 
 // Los que se cargan en Ajustes y, si no hay, los usuarios de la app.
@@ -49,6 +50,7 @@ export function PanelTrabajo({ r }) {
       {tareas.length > 0 && <div className="tareas">{tareas.map((t, i) => (
         <div key={i}><label><input type="checkbox" checked={!!t.ok} onChange={() => guardar({ tareas: tareas.map((x, j) => (j === i ? { ...x, ok: !x.ok } : x)) })} /><span>{t.t}</span></label>
           <button className="icono-btn" onClick={() => guardar({ tareas: tareas.filter((_, j) => j !== i) })} aria-label={`Quitar ${t.t}`}><X /></button></div>))}</div>}
+      {r.status !== 'entregado' && <div className="botones" style={{ marginTop: 12 }}><BotonHablar r={r} className="btn gris" /></div>}
       {r.status !== 'entregado' && <form className="con-boton nueva-tarea" onSubmit={sumarTarea}><input value={nueva} onChange={e => setNueva(e.target.value)} placeholder="Agregar tarea" aria-label="Agregar tarea" enterKeyHint="done" /><button className="btn gris" aria-label="Agregar" disabled={!nueva.trim()}><Plus /></button></form>}
     </section>
   );

@@ -134,13 +134,13 @@ export function Boton({ alTocar, exito, luego, children, className = 'btn', disa
   );
 }
 
-export function Confirmar({ abierta, cerrar, titulo, texto, boton, accion, exito, luego }) {
+export function Confirmar({ abierta, cerrar, titulo, texto, boton, clase = 'peligro', accion, exito, luego }) {
   return (
     <Hoja abierta={abierta} cerrar={cerrar} titulo={titulo}>
       <p className="suave">{texto}</p>
       <div className="pie-hoja">
         <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
-        <Boton className="btn peligro" alTocar={accion} exito={exito} luego={luego}>{boton}</Boton>
+        <Boton className={`btn ${clase}`} alTocar={accion} exito={exito} luego={luego}>{boton}</Boton>
       </div>
     </Hoja>
   );

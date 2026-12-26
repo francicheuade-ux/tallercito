@@ -575,3 +575,35 @@ button.fila:hover{background:#FAFBFC}
 .muestra-papel{height:300px;overflow:hidden;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--linea-fuerte)}
 .muestra-papel iframe{width:250%;height:750px;border:0;transform:scale(.4);transform-origin:0 0;pointer-events:none}
 .par.abajo{align-items:end} .pila{grid-template-columns:minmax(0,1fr)}
+
+/* ═══ Modo mecánico: tablet del taller, manos sucias, a un brazo de distancia ═══ */
+.mec{max-width:1180px;margin-inline:auto;padding:max(14px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px;align-content:start}
+.mec>h2{font-size:20px;margin-top:8px}
+.mec .btn{min-height:56px;font-size:17px;border-radius:16px} .mec .btn.grande{min-height:72px;font-size:19px;border-radius:20px} .mec .btn.chico{min-height:48px;font-size:15.5px}
+.mec .btn.grande svg{width:26px;height:26px} .mec .btn.andando,.mec .btn.andando:hover{background:var(--verde);color:#fff}
+.mec-cabeza{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px} .mec-cabeza h1{font-size:32px} .mec-cabeza .icono-btn{width:56px;height:56px;background:var(--papel)} .mec-cabeza .icono-btn svg{width:28px;height:28px}
+.mec-yo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:16px;background:var(--azul-fondo);color:var(--azul-osc);text-align:left} .mec-yo b{flex:1;min-width:0;font-size:20px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mec-yo span{display:flex;align-items:center;gap:7px;font-weight:580}
+.mec-quienes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.mec-quienes button{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;text-align:left;min-height:116px;padding:18px;border-radius:24px;background:var(--papel);box-shadow:var(--sombra)} .mec-quienes button:active{background:var(--azul-fondo)}
+.mec-quienes i{grid-row:span 2;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--azul);color:#fff;font-style:normal;font-size:28px;font-weight:650} .mec-quienes b{align-self:end;font-size:23px;font-weight:650;overflow-wrap:anywhere} .mec-quienes span{align-self:start;color:var(--suave)} .mec-quienes .andando{color:var(--verde);font-weight:580}
+.mec-hablar .btn{width:100%}
+.mec-autos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.mec-auto{display:grid;grid-template-rows:1fr auto;gap:12px;padding:16px;border-radius:22px;background:var(--papel);box-shadow:var(--sombra)} .mec-auto.andando{box-shadow:inset 0 0 0 3px var(--verde)}
+.mec-auto .abrir{display:grid;gap:6px;align-content:start;text-align:left;font-size:17px;color:var(--suave);min-height:56px} .mec-auto .arriba{display:flex;justify-content:space-between;align-items:start;gap:10px;color:var(--tinta)} .mec-auto b{font-size:20px;font-weight:650;line-height:1.2;overflow-wrap:anywhere} .mec-auto small{font-size:15px;font-weight:560}
+.mec-titulo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px} .mec-titulo h1{font-size:30px;overflow-wrap:anywhere}
+.mec-acciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px} .mec-acciones .btn{padding:8px 10px;white-space:normal;line-height:1.2}
+.mec-dos{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)} .mec-trabajo{font-size:18px} .mec-trabajo p{white-space:pre-wrap;overflow-wrap:anywhere} .mec-trabajo .tareas label{min-height:60px} .mec-trabajo .tareas input{width:30px;height:30px}
+@media(max-width:480px){.mec-cabeza>.btn{width:100%}}
+@media(min-width:760px){.mec{padding-inline:24px} .mec-acciones{grid-template-columns:repeat(4,minmax(0,1fr))} .mec-dos{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+
+.del-taller h2+ul{margin-bottom:14px} .del-taller ul:last-child{margin-bottom:0} .del-taller ul{list-style:none} .del-taller li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--linea)} .del-taller li:first-child{border-top:0} .del-taller li span{min-width:0;overflow-wrap:anywhere} .del-taller b{display:block;font-weight:560} .del-taller small{color:var(--suave);font-size:14px} .del-taller .ok b{color:var(--suave);text-decoration:line-through}
+
+/* Hablar */
+.oyendo{display:grid;justify-items:center;gap:16px;padding:12px 0 6px;text-align:center}
+.oido{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--azul);color:#fff;animation:oido 1.4s ease-out infinite} .oido svg{width:46px;height:46px}
+@keyframes oido{from{box-shadow:0 0 0 0 rgba(31,71,224,.4)}to{box-shadow:0 0 0 26px rgba(31,71,224,0)}}
+.dicho{font-size:22px;font-weight:600;line-height:1.3;min-height:58px;text-wrap:balance;overflow-wrap:anywhere} .oyendo .btn{width:100%}
+.partes{display:grid;gap:10px} .partes>div{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 8px 10px 14px;border-radius:16px;background:var(--hundido)} .partes select{border:0;background:none;min-height:44px;font-weight:620;font-size:16px;color:var(--suave)} .partes input{grid-column:1/-1;margin-right:6px;min-width:0;min-height:48px;border:0;border-radius:11px;padding:0 12px;font-size:17px;background:var(--papel)}
+.partes .hecho select,.partes .terminar select{color:var(--verde)} .partes .falta select{color:var(--ambar)} .partes .tarea select,.partes .arrancar select{color:var(--azul-osc)}
+@media(prefers-reduced-motion:reduce){.oido{animation:none}}
+.dictado textarea{min-height:76px} .dictado .primario{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px var(--papel)} .dictado .primario:disabled{opacity:1;background:var(--hundido);color:var(--suave)}

@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
-import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, X, Sun, Stethoscope } from 'lucide-react';
-import { useDato, useListo, salir } from './nucleo/almacen';
+import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, TabletSmartphone, X, Sun, Stethoscope } from 'lucide-react';
+import { useDato, useListo, salir, ponerModo } from './nucleo/almacen';
 import { hayBluetooth } from './nucleo/gatito';
 import { esAdmin, bajo } from './nucleo/reglas';
 import { Avisos, Hoja } from './ui/piezas';
@@ -29,6 +29,7 @@ const cargas = {
   ajustes: () => import('./pantallas/Ajustes'),
   escaner: () => import('./ui/Escaner'),
   busqueda: () => import('./ui/Busqueda'),
+  mecanico: () => import('./pantallas/Mecanico'),
 };
 const P = Object.fromEntries(Object.entries(cargas).map(([k, f]) => [k, lazy(f)]));
 
@@ -39,9 +40,10 @@ export default function App() {
 function Puerta() {
   const listo = useListo();
   const sesion = useDato('sesion');
-  const error = useDato('error');
+  const error = useDato('error'), modo = useDato('modo');
   if (!listo) return <div className="arranque">{error ? 'No pudimos conectar con tus datos. Revisá la señal y volvé a abrir la app.' : 'Abriendo el taller…'}</div>;
-  return sesion ? <Marco /> : <Ingreso />;
+  if (!sesion) return <Ingreso />;
+  return modo ? <Red><Suspense fallback={null}><P.mecanico /></Suspense></Red> : <Marco />;
 }
 
 const MENU = [
@@ -115,6 +117,7 @@ function Marco() {
             <button key={id} onClick={() => ir(id)} aria-current={marca(id)}><I />{titulo}{id === 'stock' && reponer > 0 && <span className="cuenta" title="Para reponer">{reponer}</span>}</button>
           ))}
         </nav>
+        <button className="salir" onClick={() => ponerModo('mecanico')}><TabletSmartphone />Modo mecánico</button>
         <button className="salir" onClick={salir}><LogOut />Salir ({sesion.name})</button>
       </aside>
 
@@ -155,6 +158,7 @@ function Marco() {
         <div className="lista">
           <Opcion icono={Search} t="Buscar" d="Patente, cliente, orden o repuesto" onClick={() => setHoja('buscar')} />
           {menu.filter(([id]) => !['hoy', 'taller', 'presupuestos'].includes(id)).map(([id, t, I]) => <Opcion key={id} icono={I} t={t} d={id === 'stock' && reponer ? `${reponer} para reponer` : ''} onClick={() => elegir(id)} />)}
+          <Opcion icono={TabletSmartphone} t="Modo mecánico" d="Botones grandes, por voz y sin precios" onClick={() => ponerModo('mecanico')} />
           <Opcion icono={LogOut} t="Salir" d={`Entraste como ${sesion.name}`} onClick={salir} />
         </div>
       </Hoja>

@@ -2,7 +2,7 @@
 // Cada pantalla se suscribe solo a lo que usa, así un cambio no redibuja todo.
 import { useSyncExternalStore } from 'react';
 
-export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs', 'diagramas', 'modelos', 'aprobaciones'];
+export const TABLAS = ['repairs', 'budgets', 'clients', 'vehicles', 'inventory', 'categories', 'stock_history', 'purchases', 'expenses', 'suppliers', 'appointments', 'jobs', 'diagramas', 'modelos', 'aprobaciones', 'impresiones'];
 // Con estas ya se puede mostrar la primera pantalla.
 const BASICAS = ['repairs', 'clients', 'config'];
 
@@ -15,10 +15,10 @@ let estado = {
 const oyentes = new Set();
 export const leer = () => estado;
 export const poner = cambios => { estado = { ...estado, ...cambios }; oyentes.forEach(f => f()); };
-const suscribir = f => { oyentes.add(f); return () => oyentes.delete(f); };
+export const alCambiar = f => { oyentes.add(f); return () => oyentes.delete(f); };
 
-export const useDato = clave => useSyncExternalStore(suscribir, () => estado[clave]);
-export const useListo = () => useSyncExternalStore(suscribir, () => BASICAS.every(t => estado.cargadas[t]));
+export const useDato = clave => useSyncExternalStore(alCambiar, () => estado[clave]);
+export const useListo = () => useSyncExternalStore(alCambiar, () => BASICAS.every(t => estado.cargadas[t]));
 
 // ── Valores especiales que resuelve la base ──
 export const AHORA = { __op: 'ahora' };

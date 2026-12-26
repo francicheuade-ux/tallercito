@@ -6,13 +6,16 @@ import { abrirHoja, esc } from './imprimir';
 
 // Medidas en milímetros. Las adhesivas siguen las planchas A4 más comunes.
 export const FORMATOS = [
+  { id: 'portatil', titulo: 'Impresora portátil', detalle: 'Rollo de 57 mm, la de Fun Print' },
   { id: 'comun', titulo: 'Hoja común, para recortar', detalle: '24 por hoja A4', col: 3, fil: 8, ancho: 63.3, alto: 34.6, x: 10, y: 10, gx: 0, qr: 25, letra: 10, cortar: true },
   { id: 'a21', titulo: 'Plancha adhesiva mediana', detalle: '21 por hoja A4, de 63,5 x 38,1 mm', col: 3, fil: 7, ancho: 63.5, alto: 38.1, x: 7.2, y: 15.1, gx: 2.5, qr: 27, letra: 10 },
   { id: 'a65', titulo: 'Plancha adhesiva chica', detalle: '65 por hoja A4, de 38,1 x 21,2 mm', col: 5, fil: 13, ancho: 38.1, alto: 21.2, x: 4.75, y: 10.7, gx: 2.5, qr: 16, letra: 6.5 },
   { id: 'rollo', titulo: 'Impresora de etiquetas', detalle: 'Rollo de 50 x 25 mm', ancho: 50, alto: 25, qr: 20, letra: 8 },
 ];
 
-const hechos = new Map();
+const hechos = new Map(), matrices = new Map();
+// Los cuadraditos negros del QR, para dibujarlo punto por punto.
+export const matrizDe = c => matrices.get(c);
 export async function prepararQR(codigos) {
   prepareZXingModule({ overrides: { locateFile: (p, pre) => (p.endsWith('.wasm') ? wasmUrl : pre + p) } });
   for (const c of codigos) {
@@ -20,8 +23,10 @@ export async function prepararQR(codigos) {
     const { error, symbol } = await writeBarcode(c, { format: 'QRCode', ecLevel: 'Q', withQuietZones: false });
     if (error || !symbol) throw new Error(error || 'No se pudo armar el QR');
     const { data, width: w, height: h } = symbol;
+    const puntos = [];
     let d = '';
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[y * w + x] < 128) d += `M${x} ${y}h1v1h-1z`;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[y * w + x] < 128) { d += `M${x} ${y}h1v1h-1z`; puntos.push([x, y]); }
+    matrices.set(c, { w, puntos });
     hechos.set(c, `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><path d="${d}"/></svg>`);
   }
 }

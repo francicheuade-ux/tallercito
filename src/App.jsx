@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { Wrench, FileText, ScanLine, Wallet, Ellipsis, Users, Package, Truck, Settings, LogOut, Plus, Search, Car, ClipboardCheck, CalendarDays, X, Sun, Stethoscope } from 'lucide-react';
 import { useDato, useListo, salir } from './nucleo/almacen';
+import { hayBluetooth } from './nucleo/gatito';
 import { esAdmin, bajo } from './nucleo/reglas';
 import { Avisos, Hoja } from './ui/piezas';
 import { useRuta, ir, partir, cerrarDetalle, LISTA_DE } from './ui/ruta';
@@ -96,6 +97,7 @@ function Marco() {
     window.addEventListener('tallercito:escanear', escaner);
     window.addEventListener('tallercito:buscar', buscar);
     window.addEventListener('keydown', tecla);
+    if (hayBluetooth()) import('./nucleo/equipo').then(e => e.retomar());
     const adelantar = () => Object.values(cargas).forEach(f => f().catch(() => {}));
     const t = setTimeout(adelantar, 1200);
     return () => { clearTimeout(t); window.removeEventListener('tallercito:escanear', escaner); window.removeEventListener('tallercito:buscar', buscar); window.removeEventListener('keydown', tecla); };

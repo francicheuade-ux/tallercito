@@ -122,10 +122,10 @@ export function Vacio({ icono: I, titulo, children }) {
 export const Estado = ({ tipo, children }) => <span className={`estado ${tipo}`}>{children}</span>;
 
 // Botón que muestra que está guardando y no deja tocar dos veces.
-export function Boton({ alTocar, exito, luego, children, className = 'btn', ...resto }) {
+export function Boton({ alTocar, exito, luego, children, className = 'btn', disabled, ...resto }) {
   const [ocupado, setOcupado] = useState(false);
   return (
-    <button type="button" className={className} disabled={ocupado} {...resto} onClick={async () => {
+    <button type="button" className={className} disabled={ocupado || disabled} {...resto} onClick={async () => {
       setOcupado(true);
       const r = await hacer(alTocar, exito);
       setOcupado(false);

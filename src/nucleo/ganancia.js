@@ -1,5 +1,5 @@
 // Lo que deja cada trabajo de verdad: lo cobrado sin IVA, menos repuestos, horas y comisión.
-import { IVA, aFecha, ivaDe, mesDe, num, ordenDeOrganismo, totalACobrar } from './reglas';
+import { IVA, aFecha, ivaDe, manoDe, mesDe, num, ordenDeOrganismo, totalACobrar } from './reglas';
 import { minutosDe } from './proceso';
 
 // Solo la Factura A deja descontar el IVA de lo que compraste. Sin compra cargada se supone que hubo.
@@ -12,16 +12,17 @@ export const horasDe = r => (r.horas > 0 ? r.horas : minutosDe(r) / 60);
 
 export function gananciaDe(r, { inventory, purchases, config }) {
   const cobrado = totalACobrar(r), iva = ivaDe(cobrado), sinCosto = [];
-  let repuestos = 0;
+  let repuestos = 0, sinPrecio = 0;
   (r.partsUsed || []).forEach(it => {
     const q = Number(it.qty) || 0, costo = num(it.compra) || Number(inventory.find(p => p.id === it.id)?.cost) || 0;
     if (!costo) { if (q && it.name) sinCosto.push(it.name); return; }
+    if (r.precioFijo > 0 && !num(it.cost)) sinPrecio += q * costo;
     repuestos += q * (recuperaIva(it.id, purchases) ? costo / (1 + IVA / 100) : costo);
   });
   (r.extras || []).forEach(e => sinCosto.push(e.desc));
   const horas = horasDe(r), costoHora = num(config?.costoHora);
   const pct = num((config?.mecanicos || []).find(m => m.nombre === r.mecanico)?.comision);
-  const mano = horas * costoHora, comision = (Number(r.laborCost) || 0) * pct / 100;
+  const mano = horas * costoHora, comision = Math.max(0, manoDe(r) - sinPrecio) * pct / 100;
   const neto = cobrado - iva, queda = neto - repuestos - mano - comision;
   const sinHoras = horas < 1 / 60;
   return { cobrado, iva, neto, repuestos, horas, mano, comision, queda, margen: neto ? queda / neto * 100 : 0, sinCosto, sinHoras, sinCostoHora: !costoHora, completa: !sinCosto.length && !sinHoras && !!costoHora };

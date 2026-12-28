@@ -63,12 +63,12 @@ export async function crearOrden(t, opsExtra = () => []) {
   return id;
 }
 
-export async function actualizarOrden(id, cambios) {
+function opsOrden(id, cambios) {
   const r = buscarEn('repairs', id);
   if (cambios.partsUsed) cambios = { ...cambios, partsUsed: conCompra(cambios.partsUsed, r.partsUsed) };
   const nueva = { ...r, ...cambios };
   const datos = { ...cambios, updatedBy: quien() };
-  if ('partsUsed' in cambios || 'laborCost' in cambios) Object.assign(datos, totales(nueva));
+  if (['partsUsed', 'laborCost', 'precioFijo', 'extras'].some(k => k in cambios)) Object.assign(datos, totales(nueva));
   const conTotal = { ...nueva, ...datos };
   // Una orden vieja marcada "pagada" sin monto cargado se respeta.
   if (pagadoDe(r) > 0) datos.paymentStatus = estadoPago(conTotal);
@@ -78,8 +78,9 @@ export async function actualizarOrden(id, cambios) {
   if (['listo', 'entregado'].includes(cambios.status) && (nueva.tiempos || []).some(t => !t.hasta)) datos.tiempos = nueva.tiempos.map(t => (t.hasta ? t : { ...t, hasta: new Date().toISOString() }));
   const ops = [{ update: `repairs/${id}`, datos }];
   if (cambios.partsUsed) ops.push(...diferenciaStock(r.partsUsed, cambios.partsUsed, `Orden ${r.orderNumber || ''}`));
-  await aplicar(ops);
+  return ops;
 }
+export const actualizarOrden = (id, cambios) => aplicar(opsOrden(id, cambios));
 
 // ── El reloj de cada mecánico ──
 const cerrarReloj = (r, nombre, ahora) => (r.tiempos || []).map(t => (t.hasta || (nombre && t.quien !== nombre) ? t : { ...t, hasta: ahora }));
@@ -206,9 +207,25 @@ export async function crearPresupuesto(p) {
   return id;
 }
 
-export async function actualizarPresupuesto(id, cambios) {
-  const b = { ...buscarEn('budgets', id), ...cambios };
-  await aplicar([{ update: `budgets/${id}`, datos: { ...cambios, ...totales(b), updatedBy: quien() } }]);
+const opsPresupuesto = (id, cambios) => [{ update: `budgets/${id}`, datos: { ...cambios, ...totales({ ...buscarEn('budgets', id), ...cambios }), updatedBy: quien() } }];
+export const actualizarPresupuesto = (id, cambios) => aplicar(opsPresupuesto(id, cambios));
+
+// Lo que comparten una orden y su presupuesto se guarda junto: o cambian los dos, o ninguno.
+export const guardarJuntos = ({ r, b }) => aplicar([...(r ? opsOrden(r.id, r.datos) : []), ...(b ? opsPresupuesto(b.id, b.datos) : [])]);
+
+// El presupuesto de un auto que ya está en el taller sale de su orden, con todo puesto.
+export async function presupuestarOrden(id, { description, ...precio }) {
+  const nuevo = nuevoId('budgets');
+  await aplicar(n => {
+    const r = buscarEn('repairs', id), budgetNumber = String(n).padStart(4, '0'), b = {};
+    ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'trabajos', 'oc', 'factura'].forEach(k => { if (r[k]) b[k] = r[k]; });
+    Object.assign(b, { empresaId: leer().config.tallerConfig?.empresas?.[0]?.id || '1', showDetail: true, notes: '', ...precio, description });
+    return [
+      ...opsOrden(id, { ...precio, budgetId: nuevo, budgetNumber }),
+      { set: `budgets/${nuevo}`, datos: { ...b, ...totales(b), estado: etapaSegunOrden(r), repairId: id, orderNumber: r.orderNumber || '', deOrden: true, budgetNumber, date: hoyISO(), createdAt: AHORA, createdBy: quien() } },
+    ];
+  }, 'budgetCounter');
+  return nuevo;
 }
 
 // La orden de compra vive en el presupuesto y, si ya se abrió, también en la orden de trabajo.
@@ -227,7 +244,7 @@ export const quitarOC = id => aplicar([{ update: `budgets/${id}`, datos: { oc: n
 
 export function duplicarPresupuesto(b) {
   const copia = {};
-  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail', 'diseno', 'trabajos'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
+  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'precioFijo', 'empresaId', 'showDetail', 'diseno', 'trabajos'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
   return crearPresupuesto(copia);
 }
 
@@ -254,7 +271,7 @@ export async function pasarATaller(b, status = 'pendiente') {
     status, ...(b.trabajos?.length ? { trabajos: b.trabajos } : {}), ...(tareas.length ? { tareas: tareas.map(t => ({ t, ok: false })) } : {}),
     plate: b.plate || '', vehicle: b.vehicle || '', km: b.km || '', clientId: b.clientId || '', clientName: b.clientName || '', clientPhone: b.clientPhone || '',
     vehicleId: b.vehicleId || '', interno: b.interno || '', dependencia: b.dependencia || '', description: b.description || '', notes: b.notes || '',
-    partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0,
+    partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0, precioFijo: Number(b.precioFijo) || 0,
     ...(ok?.respuesta === 'si' ? { aprobado: { nombre: ok.nombre, fecha: ok.fecha, total: ok.total } } : {}),
     budgetId: b.id, budgetNumber: b.budgetNumber || '', oc: b.oc || null, ...(b.oc?.monto ? { montoOC: b.oc.monto } : {}),
   }, (repairId, orderNumber) => [{ update: `budgets/${b.id}`, datos: { estado: 'trabajo', repairId, orderNumber } }, ...anularLinks(b.id)]);

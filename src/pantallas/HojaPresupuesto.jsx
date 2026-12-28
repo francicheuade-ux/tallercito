@@ -4,7 +4,7 @@ import { leer, useDato } from '../nucleo/almacen';
 import { actualizarPresupuesto, guardarTaller } from '../nucleo/acciones';
 import { presupuestoCfg } from '../nucleo/config';
 import { BLOQUES, DATOS, DETALLES, conTexto, crudoDe, deFabrica, disenoDe, mismaHoja, modelos, paraGuardar, textoDe } from '../nucleo/diseno';
-import { esAdmin, hoyISO } from '../nucleo/reglas';
+import { esAdmin, hoyISO, precioFijoDe } from '../nucleo/reglas';
 import { Cabecera, Campo, Confirmar, Hoja, Pestanas, Vacio } from '../ui/piezas';
 import HojaViva from '../ui/HojaViva';
 import { avisar, hacer } from '../ui/avisos';
@@ -67,7 +67,7 @@ function Editor({ b, m }) {
     <div className="formulario">
       {m ? <Campo etiqueta="Nombre del modelo"><input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={40} placeholder="Hospital, Policía…" /></Campo>
         : <div className="campo"><span className="etiqueta">Modelo</span><div className="opciones" role="group" aria-label="Modelo">{modelos().map(x => <button type="button" key={x.id} aria-pressed={d.modelo === x.id} onClick={() => elegir(x)}>{x.nombre}</button>)}</div></div>}
-      <div className="campo"><span className="etiqueta">Detalle</span><Pestanas etiqueta="Detalle" valor={d.detalle} cambiar={detalle => setD({ ...d, detalle })} opciones={DETALLES} /></div>
+      <div className="campo"><span className="etiqueta">Detalle</span><Pestanas etiqueta="Detalle" valor={d.detalle} cambiar={detalle => setD({ ...d, detalle })} opciones={DETALLES} />{b && precioFijoDe(b) > 0 && d.detalle === 'todo' && <span className="ayuda">Este presupuesto tiene un solo precio: sale el total, sin precio en cada cosa.</span>}</div>
       <Campo etiqueta="Color"><input type="color" value={d.color || presupuestoCfg().color} onChange={e => setD({ ...d, color: e.target.value })} /></Campo>
       <div>
         <h3 className="titulo-bloques">Bloques de la hoja</h3>

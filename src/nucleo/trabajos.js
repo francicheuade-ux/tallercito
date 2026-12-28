@@ -1,5 +1,5 @@
 // Trabajos que hace cualquier taller, listos para usar. Traen repuestos y tareas; el precio sale de lo que ya cobraste.
-import { aFecha, buscar, num, totalDe } from './reglas';
+import { aFecha, buscar, manoDe, num, renglonesDe, totalDe } from './reglas';
 import { vehiculoDe } from './proceso';
 import { mismoModelo } from './modelos';
 
@@ -26,7 +26,6 @@ export function trabajosDe(x) {
 }
 export const esService = r => trabajosDe(r).includes('service');
 
-const renglones = x => [...(x.partsUsed || []), ...(x.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: num(e.price) }))];
 export function ultimaVez(id, v, { repairs, budgets, vehicles }) {
   if (!v?.make || !v?.model) return null;
   return [...repairs, ...budgets].filter(x => !x.historico && totalDe(x) > 0 && trabajosDe(x).join() === id && mismoModelo(vehiculoDe(x, vehicles) || {}, v))
@@ -46,7 +45,7 @@ export function cargarTrabajo(t, v, datos) {
   const { inventory } = datos;
   if (!t.es) return { id: t.base || t.id, items: alDia(t.partsUsed || [], inventory), laborCost: num(t.laborCost), description: t.description || t.name, tareas: t.tareas || baseDe(t.base)?.tareas || [] };
   const antes = ultimaVez(t.id, v, datos);
-  return { id: t.id, base: true, antes, description: t.description, tareas: t.tareas, laborCost: antes ? num(antes.laborCost) : 0, items: antes ? alDia(renglones(antes), inventory) : t.items.map(n => delStock(n, v, inventory)) };
+  return { id: t.id, base: true, antes, description: t.description, tareas: t.tareas, laborCost: antes ? manoDe(antes) : 0, items: antes ? alDia(renglonesDe(antes), inventory) : t.items.map(n => delStock(n, v, inventory)) };
 }
 
 // Órdenes con precio que todavía no son un trabajo armado: se pueden guardar como modelo.
@@ -56,5 +55,5 @@ const nombreDe = r => {
   const ids = trabajosDe(r), auto = (r.vehicle || '').trim().replace(/\s+\d{4}$/, '').replace(/\s+/g, ' ');
   return ids.length === 1 ? `${baseDe(ids[0]).name} ${mayusculas(auto)}`.trim() : r.description.trim().split('\n')[0].slice(0, 60).trim();
 };
-export const desdeOrden = r => ({ deOrden: r.id, name: nombreDe(r), description: r.description.trim(), laborCost: Number(r.laborCost) || 0, partsUsed: renglones(r), tareas: (r.tareas || []).map(t => t.t) });
+export const desdeOrden = r => ({ deOrden: r.id, name: nombreDe(r), description: r.description.trim(), laborCost: manoDe(r), partsUsed: renglonesDe(r), tareas: (r.tareas || []).map(t => t.t) });
 export const desdeBase = b => ({ base: b.id, name: b.name, description: b.description, laborCost: 0, partsUsed: b.items.map(name => ({ name, qty: 1, cost: '' })), tareas: b.tareas });

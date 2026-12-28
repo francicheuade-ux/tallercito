@@ -632,3 +632,9 @@ button.fila:hover{background:#FAFBFC}
 .disenar .guardar{margin-top:14px;padding-left:10px} .disenar .guardar .primario{flex:1}
 @media(min-width:960px){.disenar-cuerpo{display:grid;grid-template-columns:360px minmax(0,794px);gap:22px;align-items:start} .disenar .cabecera{max-width:1176px;position:sticky;top:0;z-index:5;background:var(--fondo);padding-block:10px;margin-top:-10px} .disenar .cabecera .primario{min-width:180px}}
 .titulo-bloques{font-size:14.5px;font-weight:560}
+/* Poner precio */
+.editor-precio{display:grid;gap:14px} .editor-precio>.pestanas{margin:0;width:100%} .editor-precio>.pestanas button{min-height:44px}
+.de-donde{font-size:13.5px;color:var(--suave)} .item>.de-donde{grid-column:1/-1;margin-top:-4px}
+.mas-trabajos summary{color:var(--azul);font-weight:580;font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer;list-style:none} .mas-trabajos summary::-webkit-details-marker{display:none}
+.total-precio{border-top:1.5px solid var(--tinta);padding-top:12px} .total-precio .campo-plata input{font-size:22px;font-weight:650}
+.precio-orden{margin-top:12px} .precio-orden .btn{flex:1 1 auto}

@@ -113,7 +113,15 @@ export const totalItems = items => (items || []).reduce((s, it) => s + (Number(i
 // Los presupuestos viejos pueden tener "extras" con precio y cantidad.
 export const totalExtras = r => (r.extras || []).reduce((s, e) => s + (Number(e.price) || 0) * (Number(e.qty) || 1), 0);
 
-export const totalDe = r => totalItems(r.partsUsed) + (Number(r.laborCost) || 0) + totalExtras(r);
+// Todo lo que lleva un trabajo, en una sola lista.
+export const renglonesDe = r => [...(r.partsUsed || []), ...(r.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: num(e.price) }))];
+
+// Un solo precio por todo: manda sobre la suma. Los renglones quedan, sin importe.
+export const precioFijoDe = r => Math.max(0, Number(r.precioFijo) || 0);
+export const totalDe = r => precioFijoDe(r) || totalItems(r.partsUsed) + (Number(r.laborCost) || 0) + totalExtras(r);
+// Con un solo precio, la mano de obra es lo que queda después de los repuestos.
+export const manoDe = r => (precioFijoDe(r) ? Math.max(0, precioFijoDe(r) - totalItems(r.partsUsed) - totalExtras(r)) : Number(r.laborCost) || 0);
+export const llevaMano = r => precioFijoDe(r) > 0 || Number(r.laborCost) > 0;
 
 export const pagadoDe = r => (r.payments || []).reduce((s, p) => s + (Number(p.amount) || 0) + (Number(p.retenciones) || 0), 0);
 

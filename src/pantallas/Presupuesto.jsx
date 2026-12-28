@@ -15,6 +15,7 @@ import PanelAprobar from '../ui/PanelAprobar';
 import { avisar } from '../ui/avisos';
 import { ir, reemplazar } from '../ui/ruta';
 import Renglones from '../ui/Renglones';
+import HojaPrecio from '../ui/HojaPrecio';
 
 export default function Presupuesto({ id }) {
   const b = useDato('budgets').find(x => x.id === id);
@@ -46,12 +47,12 @@ export default function Presupuesto({ id }) {
         <div className="pila">
           <section className="panel auto-panel">
             <div className="fila-auto"><Patente p={b.plate} grande /><div><h2>{b.vehicle}</h2><p className="suave">{[b.clientName, b.interno && `interno ${b.interno}`, b.dependencia].filter(Boolean).join(', ')}</p></div></div>
-            <div className="pasos">{etapas.map(e => { const j = ETAPAS.indexOf(e); return <div key={e.id} className={j === i ? 'actual' : j < i ? 'hecho' : ''} aria-current={j === i ? 'step' : undefined}>{e.titulo}</div>; })}</div>
+            <div className="pasos">{etapas.map(e => { const j = ETAPAS.indexOf(e); return <div key={e.id} className={j === i ? 'actual' : j < i && (e.id !== 'oc' || b.oc) ? 'hecho' : ''} aria-current={j === i ? 'step' : undefined}>{e.titulo}</div>; })}</div>
           </section>
-          <section className="panel"><h2>Qué incluye</h2>{b.description && <p style={{ marginBottom: 10, whiteSpace: 'pre-wrap' }}>{b.description}</p>}<Renglones x={b} total={total} />{b.notes && <p className="nota-caja" style={{ marginTop: 12 }}>{b.notes}</p>}</section>
+          <section className="panel"><div className="titulo-panel"><h2>Qué incluye</h2>{total > 0 && <button className="enlace" onClick={() => setHoja('precio')}>Cambiar precio</button>}</div>{b.description && <p style={{ marginBottom: 10, whiteSpace: 'pre-wrap' }}>{b.description}</p>}<Renglones x={b} total={total} />{!total && <button className="btn primario ancho" style={{ marginTop: 12 }} onClick={() => setHoja('precio')}>Poner precio</button>}{b.notes && <p className="nota-caja" style={{ marginTop: 12 }}>{b.notes}</p>}</section>
         </div>
         <div className="pila">
-          {!organismo && !orden && <PanelAprobar b={b} empresa={empresa} tel={tel} />}
+          {!organismo && (!orden || (b.deOrden && !factura && orden.status !== 'entregado')) && <PanelAprobar b={b} empresa={empresa} tel={tel} />}
           <section className="panel">
             <h2>{organismo || orden ? 'Enviar' : 'Otras formas de enviarlo'}</h2>
             <div className="botones">
@@ -61,6 +62,9 @@ export default function Presupuesto({ id }) {
               {organismo && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
             </div>
           </section>
+          {organismo && !b.oc && orden && !factura && (
+            <section className="panel"><h2>Orden de compra</h2><p className="suave" style={{ marginBottom: 12 }}>Cuando te la manden, cargala acá.</p><button className="btn" onClick={() => setHoja('oc')}>Cargar orden de compra</button></section>
+          )}
           {b.oc && (
             <section className="panel">
               <div className="titulo-panel"><h2>Orden de compra {b.oc.numero}</h2><button className="enlace" onClick={() => setHoja('oc')}>Cambiar</button></div>
@@ -85,6 +89,7 @@ export default function Presupuesto({ id }) {
       </div>
       <HojaCarpeta b={b} r={orden} abierta={hoja === 'carpeta'} cerrar={cerrar} />
       <HojaFacturar b={b} organismo={organismo} abierta={hoja === 'factura'} cerrar={cerrar} cargarOC={() => setHoja('oc')} />
+      <HojaPrecio b={b} abierta={hoja === 'precio'} cerrar={cerrar} />
       <HojaOC b={b} abierta={hoja === 'oc'} cerrar={cerrar} />
       <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrarPresupuesto(id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
     </>

@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
-import { cobrar, facturar, actualizarOrden } from '../nucleo/acciones';
+import { cobrar, facturar } from '../nucleo/acciones';
 import { lista, medioInicial } from '../nucleo/config';
-import { hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, totalItems, ordenDeOrganismo, itemsLimpios, juntar, esAdmin } from '../nucleo/reglas';
+import { hoyISO, plata, saldoDe, totalACobrar, detalleFactura, num, ordenDeOrganismo, esAdmin } from '../nucleo/reglas';
 import { useDato } from '../nucleo/almacen';
 import { Hoja, Campo, Plata } from './piezas';
-import EditorItems from './EditorItems';
-import { ElegirArmado } from './Armados';
-import { vehiculoDe } from '../nucleo/proceso';
 import { hacer, avisar } from './avisos';
 import FacturaArca from './FacturaArca';
 import { useServidor } from '../nucleo/servidor';
@@ -75,27 +72,6 @@ function FormFactura({ r, cerrar }) {
         <Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={e => e.target.value && setF({ ...f, fecha: e.target.value })} /></Campo>
       </div>
       <button className="btn primario">Guardar factura</button>
-    </form>
-  );
-}
-
-export function HojaItems({ r, ...p }) {
-  return <Hoja {...p} titulo="Repuestos y mano de obra" ancha><FormItems r={r} cerrar={p.cerrar} /></Hoja>;
-}
-function FormItems({ r, cerrar }) {
-  const [items, setItems] = useState(r.partsUsed || []);
-  const [mano, setMano] = useState(texto(r.laborCost));
-  const [nuevos, setNuevos] = useState([]);
-  const vehiculo = vehiculoDe(r, useDato('vehicles')), antes = r.trabajos || [], tareas = r.tareas || [];
-  const sumadas = [...new Set(nuevos.flatMap(a => a.tareas || []))].filter(t => !tareas.some(x => x.t === t)).map(t => ({ t, ok: false }));
-  const extra = nuevos.length ? { trabajos: [...antes, ...nuevos.map(a => a.id)], tareas: [...tareas, ...sumadas], description: nuevos.reduce((d, a) => (d.includes(a.description) ? d : [d.trim(), a.description].filter(Boolean).join('\n')), r.description || '') } : {};
-  const total = totalItems(items.map(i => ({ qty: num(i.qty), cost: num(i.cost) }))) + num(mano);
-  return (
-    <form className="formulario" onSubmit={async e => { e.preventDefault(); if (await hacer(() => actualizarOrden(r.id, { partsUsed: itemsLimpios(items), laborCost: num(mano), ...extra }), 'Precio actualizado')) cerrar(); }}>
-      <ElegirArmado vehiculo={vehiculo} puestos={[...antes, ...nuevos.map(a => a.id)]} alElegir={a => { setNuevos(l => [...l, a]); setItems(l => juntar(l, a.items)); setMano(m => texto(num(m) + a.laborCost)); }} />
-      <EditorItems items={items} cambiar={setItems} />
-      <Campo etiqueta="Mano de obra"><Plata valor={mano} cambiar={setMano} /></Campo>
-      <button className="btn primario">Guardar, total {plata(total)}</button>
     </form>
   );
 }

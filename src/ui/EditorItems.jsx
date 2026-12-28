@@ -7,7 +7,7 @@ import { escanear, avisar } from './avisos';
 
 
 // Lista de repuestos con buscador del stock. En compras el precio es el costo.
-export default function EditorItems({ items, cambiar, compra }) {
+export default function EditorItems({ items, cambiar, compra, sinPrecio }) {
   const inventory = useDato('inventory');
   const [q, setQ] = useState('');
   const hallados = q.trim() ? inventory.filter(p => buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.description)).slice(0, 6) : [];
@@ -34,9 +34,10 @@ export default function EditorItems({ items, cambiar, compra }) {
           </div>
           <div className="abajo">
             <Contador valor={num(it.qty)} min={1} cambiar={qty => editar(i, { qty })} etiqueta={it.name} />
-            <Plata valor={it.cost} cambiar={cost => editar(i, { cost })} placeholder={compra ? 'Costo' : 'Precio'} aria-label={`${compra ? 'Costo' : 'Precio'} por unidad de ${it.name}`} />
-            {num(it.qty) > 1 && <span className="suave chica">{plata(num(it.qty) * num(it.cost))}</span>}
+            {!sinPrecio && <Plata valor={it.cost} cambiar={cost => editar(i, { cost, de: '' })} placeholder={compra ? 'Costo' : 'Precio'} aria-label={`${compra ? 'Costo' : 'Precio'} por unidad de ${it.name}`} />}
+            {!sinPrecio && num(it.qty) > 1 && <span className="suave chica">{plata(num(it.qty) * num(it.cost))}</span>}
           </div>
+          {!sinPrecio && it.de && num(it.cost) > 0 && <span className="de-donde">{it.de}</span>}
         </div>
       ))}
       <div className="campo" style={{ marginTop: items.length ? 6 : 0 }}>
@@ -51,7 +52,7 @@ export default function EditorItems({ items, cambiar, compra }) {
           {hallados.map(p => (
             <button type="button" className="fila" key={p.id} onClick={() => sumarProducto(p)}>
               <span className="medio"><span className="t">{p.name}</span><span className="d">{Number(p.quantity) > 0 ? `Quedan ${p.quantity}` : 'Sin stock'}{p.location && `, en ${p.location}`}</span></span>
-              <span className="fin">{precio(p) ? plata(precio(p)) : ''}</span>
+              <span className="fin">{!sinPrecio && precio(p) ? plata(precio(p)) : ''}</span>
             </button>
           ))}
           <button type="button" className="fila" onClick={() => { cambiar([...items, { name: q.trim(), qty: 1, cost: '' }]); setQ(''); }}><Plus /><span className="medio">{compra ? 'Repuesto nuevo' : 'Agregar sin stock'}: <b>{q.trim()}</b></span></button>

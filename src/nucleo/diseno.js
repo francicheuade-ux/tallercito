@@ -2,7 +2,7 @@
 // Cada taller tiene sus modelos. Un presupuesto usa el que le toca, o guarda su propia versión.
 import { leer } from './almacen';
 import { completar, condiciones, presupuestoCfg } from './config';
-import { aFecha, esOrganismo, formatearPatente, plata, totalDe } from './reglas';
+import { aFecha, esOrganismo, formatearPatente, plata, precioFijoDe, totalDe } from './reglas';
 
 export const BLOQUES = { enc: 'Encabezado', dest: 'Destinatario', auto: 'Cliente y vehículo', desc: 'Trabajo', deta: 'Detalle', tot: 'Total', cond: 'Condiciones', pie: 'Aclaración al pie', fir: 'Firma' };
 export const DETALLES = [{ id: 'todo', titulo: 'Con precios' }, { id: 'sin', titulo: 'Solo el total' }, { id: 'texto', titulo: 'Texto libre' }];
@@ -41,7 +41,7 @@ export function datosDe(b, c = presupuestoCfg()) {
 const renglones = b => [...(b.partsUsed || []).map(x => [x.name, x.qty]), ...(b.extras || []).map(x => [x.desc, x.qty])].map(([n, q]) => (Number(q) > 1 ? `${n} (${String(q).replace('.', ',')})` : n));
 const base = (k, b, c) => ({
   titulo: b.budgetNumber ? 'Presupuesto N.º {numero}' : 'Presupuesto', dest: 'Sres. {cliente}\n{dependencia}', tot: 'Total', cond: condiciones(b, c).join('\n'), pie: c.pie, fir: c.firma,
-  libre: [...renglones(b), ...(Number(b.laborCost) ? [c.mano] : [])].join('\n'),
+  libre: [...renglones(b), ...(Number(b.laborCost) || (precioFijoDe(b) && renglones(b).length) ? [c.mano] : [])].join('\n'),
 }[k] || '');
 // Sin completar, para escribir un modelo viendo qué datos lleva.
 export const crudoDe = (k, b, d, c = presupuestoCfg()) => d.textos?.[k] ?? base(k, b, c);

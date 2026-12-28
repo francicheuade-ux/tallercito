@@ -1,5 +1,5 @@
 // El recorrido del auto por el taller: turno, recepción, control, tareas, horas y próximo service.
-import { aFecha, diaISO, esOrganismo, mesDe, normalizarPatente, num, saldoDe, totalACobrar, totalExtras, plata, formatearPatente } from './reglas';
+import { aFecha, diaISO, esOrganismo, mesDe, normalizarPatente, num, saldoDe, totalACobrar, manoDe, totalExtras, plata, formatearPatente } from './reglas';
 import { mensaje } from './config';
 
 // A un organismo no se lo saluda por el nombre.
@@ -52,9 +52,10 @@ export function rendimiento({ repairs, inventory, mecanicos, mes }) {
   const costo = new Map(inventory.map(p => [p.id, Number(p.cost) || 0]));
   let sinCosto = 0;
   const linea = r => {
-    const mano = Number(r.laborCost) || 0;
+    const mano = manoDe(r);
     let repuestos = totalExtras(r), gastado = 0;
     (r.partsUsed || []).forEach(i => { const q = Number(i.qty) || 0, c = costo.get(i.id) || 0; repuestos += (Number(i.cost) || 0) * q; if (c) gastado += c * q; else if (Number(i.cost) > 0) sinCosto++; });
+    if (r.precioFijo > 0) repuestos = Math.min(repuestos, r.precioFijo);
     return { total: totalACobrar(r), mano, repuestos, gastado, min: minutosDe(r) };
   };
   const vacio = () => ({ autos: 0, total: 0, mano: 0, repuestos: 0, gastado: 0, min: 0 });

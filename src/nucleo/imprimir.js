@@ -3,7 +3,7 @@ import { enInicio, entregar, nombreArchivo } from './archivo';
 import { presupuestoCfg } from './config';
 import { disenoDe, seVe, textoDe } from './diseno';
 import { partesInforme } from './informe';
-import { plata, formatearPatente, aFecha, totalDe, numeroOrden } from './reglas';
+import { plata, formatearPatente, aFecha, precioFijoDe, totalDe, numeroOrden } from './reglas';
 
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -48,9 +48,10 @@ const datosAuto = (x, sinCliente) => `<div class="datos">
   ${x.km ? `<div><span>Kilómetros</span><b>${esc(x.km)}</b></div>` : ''}
 </div>`;
 
-const tabla = (x, conPrecio, cfg = presupuestoCfg()) => {
+const tabla = (x, pedido, cfg = presupuestoCfg()) => {
+  const fijo = precioFijoDe(x) > 0, conPrecio = pedido && !fijo;
   const items = [...(x.partsUsed || []), ...(x.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }))];
-  const mano = Number(x.laborCost) || 0;
+  const mano = fijo ? items.length : Number(x.laborCost) || 0;
   if (!items.length && !mano) return '';
   const fila = (n, q, p, t) => `<tr><td>${esc(n)}</td><td class="n">${esc(q)}</td>${conPrecio ? `<td class="n">${p}</td><td class="n">${t}</td>` : ''}</tr>`;
   return `<table><thead><tr><th>Detalle</th><th class="n">Cant.</th>${conPrecio ? '<th class="n">Precio</th><th class="n">Importe</th>' : ''}</tr></thead><tbody>

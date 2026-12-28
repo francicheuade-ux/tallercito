@@ -60,7 +60,7 @@ export function useRuta() {
   const detras = useSyncExternalStore(suscribir, leerFondo);
   const compu = useCompu();
   const ruta = partir(hash);
-  const entera = ['nueva', 'nuevo'].includes(ruta.id) || ruta.extra === 'editar';
+  const entera = ['nueva', 'nuevo'].includes(ruta.id) || ['editar', 'hoja'].includes(ruta.extra);
   const alLado = compu && !!LISTA_DE[ruta.pantalla] && !(entera && ['orden', 'presupuesto', 'compra'].includes(ruta.pantalla));
   // Al volver, la lista queda donde estaba; abrir un detalle al lado no la mueve.
   const posicion = alLado ? detras : hash;

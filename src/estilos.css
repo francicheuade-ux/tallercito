@@ -624,3 +624,11 @@ button.fila:hover{background:#FAFBFC}
 /* Con el dedo, nada mide menos de 44. */
 @media(pointer:coarse){.pestanas button,.btn.chico,.enlace,.opciones button,.cam-descartar{min-height:44px}}
 .detalle+.enlace{margin-left:-4px} .hoja .grupo-titulo{padding-inline:0;margin-inline:0}
+
+/* ── La hoja del presupuesto, para diseñarla ── */
+.hoja-viva{width:100%;max-width:794px;overflow:hidden;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(21,24,30,.14),0 14px 36px rgba(21,24,30,.12)} .hoja-viva iframe{display:block;border:0;transform-origin:0 0}
+.bloques{list-style:none} .bloques li{display:flex;align-items:center;border-top:1px solid var(--linea)} .bloques li:first-child{border-top:0} .bloques .interruptor{flex:1;min-width:0;min-height:52px} .bloques .icono-btn:disabled{opacity:.3}
+.campo input[type=color]{padding:6px;height:48px}
+.disenar .guardar{margin-top:14px;padding-left:10px} .disenar .guardar .primario{flex:1}
+@media(min-width:960px){.disenar-cuerpo{display:grid;grid-template-columns:360px minmax(0,794px);gap:22px;align-items:start} .disenar .cabecera{max-width:1176px;position:sticky;top:0;z-index:5;background:var(--fondo);padding-block:10px;margin-top:-10px} .disenar .cabecera .primario{min-width:180px}}
+.titulo-bloques{font-size:14.5px;font-weight:560}

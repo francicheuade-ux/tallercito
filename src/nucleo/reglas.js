@@ -167,7 +167,7 @@ export const ordenDeOrganismo = (r, clientes) => esOrganismo(clientes.find(c => 
 
 export const faltaFacturar = (r, clientes) => !r.historico && !r.factura && ['listo', 'entregado'].includes(r.status) && ordenDeOrganismo(r, clientes) && totalACobrar(r) > 0;
 
-export const detalleFactura = r => `Reparación de vehículo ${r.vehicle || ''}${r.plate ? `, dominio ${formatearPatente(r.plate)}` : ''}${r.interno ? `, interno ${r.interno}` : ''}${r.oc?.numero ? `, según Orden de Compra N.º ${r.oc.numero}` : ''}`.replace(/\s+/g, ' ');
+export const detalleFactura = r => `Reparación de vehículo ${r.vehicle || ''}${r.plate ? `, dominio ${formatearPatente(r.plate)}` : ''}${r.interno ? `, interno ${r.interno}` : ''}${r.oc?.numero ? `, según Orden de Compra N.º ${r.oc.numero}` : Number(r.budgetNumber) ? `, según Presupuesto N.º ${Number(r.budgetNumber)}` : ''}`.replace(/\s+/g, ' ');
 
 export const numeroOrden = r => (r?.orderNumber || '').replace('ORD-', '').replace(/^0+(?=\d)/, '');
 

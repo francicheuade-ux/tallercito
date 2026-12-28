@@ -227,7 +227,7 @@ export const quitarOC = id => aplicar([{ update: `budgets/${id}`, datos: { oc: n
 
 export function duplicarPresupuesto(b) {
   const copia = {};
-  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail', 'trabajos'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
+  ['plate', 'vehicle', 'km', 'clientId', 'clientName', 'clientPhone', 'vehicleId', 'interno', 'dependencia', 'description', 'notes', 'partsUsed', 'extras', 'laborCost', 'empresaId', 'showDetail', 'diseno', 'trabajos'].forEach(k => { if (b[k] !== undefined) copia[k] = b[k]; });
   return crearPresupuesto(copia);
 }
 
@@ -246,12 +246,12 @@ export async function mandarAAprobar(b, datos) {
 export const respuestaVista = id => aplicar([{ update: `aprobaciones/${id}`, datos: { visto: true } }]);
 export const borrarPresupuesto = id => aplicar([{ borrar: `budgets/${id}` }, ...leer().aprobaciones.filter(a => a.budgetId === id).map(a => ({ borrar: `aprobaciones/${a.id}` }))]);
 
-export async function pasarATaller(b) {
+export async function pasarATaller(b, status = 'pendiente') {
   const ok = ultimaDe(b, leer().aprobaciones);
   const extras = (b.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: Number(e.price) || 0 }));
   const tareas = [...new Set((b.trabajos || []).flatMap(t => buscarEn('jobs', t)?.tareas || leer().jobs.find(j => j.base === t)?.tareas || baseDe(t)?.tareas || []))];
   return crearOrden({
-    ...(b.trabajos?.length ? { trabajos: b.trabajos } : {}), ...(tareas.length ? { tareas: tareas.map(t => ({ t, ok: false })) } : {}),
+    status, ...(b.trabajos?.length ? { trabajos: b.trabajos } : {}), ...(tareas.length ? { tareas: tareas.map(t => ({ t, ok: false })) } : {}),
     plate: b.plate || '', vehicle: b.vehicle || '', km: b.km || '', clientId: b.clientId || '', clientName: b.clientName || '', clientPhone: b.clientPhone || '',
     vehicleId: b.vehicleId || '', interno: b.interno || '', dependencia: b.dependencia || '', description: b.description || '', notes: b.notes || '',
     partsUsed: [...(b.partsUsed || []), ...extras], laborCost: Number(b.laborCost) || 0,

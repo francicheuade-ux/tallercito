@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, FolderOpen, MessageCircle, Pencil, Printer, Trash2 } from 'lucide-react';
+import { Copy, FolderOpen, LayoutTemplate, MessageCircle, Pencil, Printer, ReceiptText, Trash2 } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { duplicarPresupuesto, borrarPresupuesto, pasarATaller } from '../nucleo/acciones';
 import { ETAPAS, etapaDe, totalDe, plata, fechaLarga, esOrganismo, mensajeWhatsApp, telefonoWhatsApp, formatearPatente, fechaCorta } from '../nucleo/reglas';
@@ -7,6 +7,8 @@ import { mensaje } from '../nucleo/config';
 import { imprimirPresupuesto } from '../nucleo/imprimir';
 import { Cabecera, Patente, Boton, Confirmar, Vacio } from '../ui/piezas';
 import HojaOC from '../ui/HojaOC';
+import HojaFacturar from '../ui/HojaFacturar';
+import { BotonImprimirFactura } from '../ui/FacturaArca';
 import HojaCarpeta from '../ui/HojaCarpeta';
 import Adjuntos from '../ui/Adjuntos';
 import PanelAprobar from '../ui/PanelAprobar';
@@ -28,7 +30,9 @@ export default function Presupuesto({ id }) {
   const empresa = (taller.empresas || []).find(e => e.id === b.empresaId) || taller.empresas?.[0] || { nombre: taller.nombre };
   const tel = cliente?.phone || b.clientPhone;
   const dif = b.oc?.monto ? b.oc.monto - total : 0;
-  const cerrar = () => setHoja('');
+  const cerrar = () => setHoja(''), factura = orden?.factura;
+  const facturar = clase => <button className={`btn ${clase}`} onClick={() => setHoja('factura')}><ReceiptText />{orden?.facturaPendiente ? 'Terminar la factura' : 'Facturar'}</button>;
+  const terminado = orden && ['listo', 'entregado'].includes(orden.status);
   const texto = mensaje('presupuesto', { taller: empresa.nombre, auto: b.vehicle, patente: formatearPatente(b.plate), trabajo: b.description, total: plata(total) });
   const alTaller = <Boton className="btn primario" alTocar={() => pasarATaller(b)} exito="Orden abierta" luego={o => ir('orden', o)}>Pasar al taller</Boton>;
 
@@ -51,6 +55,7 @@ export default function Presupuesto({ id }) {
           <section className="panel">
             <h2>{organismo || orden ? 'Enviar' : 'Otras formas de enviarlo'}</h2>
             <div className="botones">
+              <button className="btn" onClick={() => ir('presupuesto', id, 'hoja')}><LayoutTemplate />Cambiar la hoja</button>
               <button className="btn" onClick={() => imprimirPresupuesto(b, empresa) || avisar('El navegador bloqueó la ventana. Permití las ventanas emergentes.', 'error')}><Printer />Imprimir o PDF</button>
               {telefonoWhatsApp(tel) && <a className="btn" href={mensajeWhatsApp(tel, texto)} target="_blank" rel="noreferrer"><MessageCircle />{organismo || orden ? 'WhatsApp' : 'Solo el texto'}</a>}
               {organismo && <button className="btn" onClick={() => setHoja('carpeta')}><FolderOpen />Carpeta en PDF</button>}
@@ -63,15 +68,23 @@ export default function Presupuesto({ id }) {
               {dif !== 0 && <div className="alerta" style={{ marginTop: 10 }}>Es {plata(Math.abs(dif))} {dif > 0 ? 'más' : 'menos'} que el presupuesto. Se factura el importe de la orden de compra.</div>}
             </section>
           )}
+          {factura && (
+            <section className="panel">
+              <h2>Factura</h2>
+              <p>{factura.tipo} {factura.numero}<br /><span className="suave">{fechaCorta(factura.fecha)}, {plata(factura.monto)}</span></p>
+              {factura.cae && <BotonImprimirFactura f={factura} />}
+            </section>
+          )}
           {organismo && <Adjuntos key={id} id={id} titulo="Orden de compra adjunta" pdf />}
           <button className="enlace rojo" style={{ justifySelf: 'center' }} onClick={() => setHoja('borrar')}><Trash2 />Borrar presupuesto</button>
         </div>
       </div>
       <div className="siguiente">
-        {orden ? <button className="btn primario" onClick={() => ir('orden', orden.id)}>Ver la orden de trabajo</button>
-          : organismo && !b.oc ? <><button className="btn primario" onClick={() => setHoja('oc')}>Cargar orden de compra</button></> : alTaller}
+        {orden ? <>{!factura && !terminado && facturar('')}<button className={`btn ${factura || !terminado ? 'primario' : ''}`} onClick={() => ir('orden', orden.id)}>Ver la orden</button>{!factura && terminado && facturar('primario')}</>
+          : <>{facturar('')}{organismo && !b.oc ? <button className="btn primario" onClick={() => setHoja('oc')}>Cargar orden de compra</button> : alTaller}</>}
       </div>
       <HojaCarpeta b={b} r={orden} abierta={hoja === 'carpeta'} cerrar={cerrar} />
+      <HojaFacturar b={b} organismo={organismo} abierta={hoja === 'factura'} cerrar={cerrar} cargarOC={() => setHoja('oc')} />
       <HojaOC b={b} abierta={hoja === 'oc'} cerrar={cerrar} />
       <Confirmar abierta={hoja === 'borrar'} cerrar={cerrar} titulo="¿Borrar este presupuesto?" texto={`Se borra para siempre.${orden ? ' La orden de trabajo no se toca.' : ''}`} boton="Borrar" accion={() => borrarPresupuesto(id)} exito="Presupuesto borrado" luego={() => reemplazar('presupuestos')} />
     </>

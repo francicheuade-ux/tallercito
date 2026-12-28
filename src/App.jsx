@@ -16,6 +16,7 @@ const cargas = {
   formOrden: () => import('./pantallas/FormOrden'),
   presupuestos: () => import('./pantallas/Presupuestos'),
   presupuesto: () => import('./pantallas/Presupuesto'),
+  hojaPresupuesto: () => import('./pantallas/HojaPresupuesto'),
   oc: () => import('./pantallas/OrdenesCompra'),
   agenda: () => import('./pantallas/Agenda'),
   clientes: () => import('./pantallas/Clientes'),
@@ -183,7 +184,8 @@ function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
     case 'presupuestos': return <P.presupuestos />;
     case 'agenda': return <P.agenda key={id === 'nuevo' ? 'nuevo' : 'agenda'} vista={id} />;
     case 'oc': return <P.oc />;
-    case 'presupuesto': return id === 'nuevo' ? <P.formOrden key={clave} tipo="presupuesto" patente={extra} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="presupuesto" id={id} /> : <P.presupuesto key={id} id={id} />;
+    case 'presupuesto': return id === 'nuevo' ? <P.formOrden key={clave} tipo="presupuesto" patente={extra} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="presupuesto" id={id} /> : extra === 'hoja' ? <P.hojaPresupuesto key={clave} id={id} /> : <P.presupuesto key={id} id={id} />;
+    case 'modelo': return esAdmin(sesion) ? <P.hojaPresupuesto key={clave} modelo={id} desde={extra} /> : <Hoy nuevo={nuevo} />;
     case 'clientes': return <P.clientes />;
     case 'cliente': return <P.cliente key={id} id={id} />;
     case 'stock': return <P.stock />;

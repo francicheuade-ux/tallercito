@@ -40,7 +40,7 @@ export default function Pagina({ clave }) {
         </section>
       )}
       <section className="hoja">
-        <h2>Qué incluye</h2>
+        <h2>{p.items.length ? 'Qué incluye' : 'Precio'}</h2>
         <ul>{p.items.map((x, i) => <li key={i}><span>{x.n}{x.q !== 1 && <small>{String(x.q).replace('.', ',')} unidades</small>}</span>{conPrecio && <span>{plata(x.t)}</span>}</li>)}</ul>
         <div className="total"><span>Total{(p.pie ?? 'IVA incluido') && <small>{p.pie ?? 'IVA incluido'}</small>}</span><span>{plata(p.total)}</span></div>
         {p.condiciones?.length > 0 && <div className="condiciones">{p.condiciones.map((x, i) => <p key={i}>{x}</p>)}</div>}

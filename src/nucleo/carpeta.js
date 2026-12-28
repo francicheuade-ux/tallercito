@@ -1,6 +1,6 @@
 // Un solo PDF para presentar: carátula, presupuesto, orden de compra, factura y fotos.
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { condiciones, presupuestoCfg } from './config';
+import { pdfPresupuesto } from './imprimir';
 import { formatearPatente, plata, totalDe } from './reglas';
 
 const A4 = [595.28, 841.89], M = 48;
@@ -31,7 +31,6 @@ export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntos
   const texto = (t, { cuerpo = 11, letra = normal, color = TINTA, ancho = A4[0] - 2 * M, izq = M, abajo = 5 } = {}) => {
     partir(t, letra, cuerpo, ancho).forEach(l => { lugar(cuerpo + 4); y -= cuerpo; hoja.drawText(l, { x: izq, y, size: cuerpo, font: letra, color }); y -= abajo; });
   };
-  const derecha = (t, yy, cuerpo = 11, letra = normal, color = TINTA) => { const s = limpio(t); hoja.drawText(s, { x: A4[0] - M - letra.widthOfTextAtSize(s, cuerpo), y: yy, size: cuerpo, font: letra, color }); };
   const raya = (grosor = 0.7, color = LINEA) => { y -= 4; hoja.drawLine({ start: { x: M, y }, end: { x: A4[0] - M, y }, thickness: grosor, color }); y -= 8; };
   const dato = (n, v) => { if (!v) return; lugar(34); texto(n, { cuerpo: 9.5, color: SUAVE, abajo: 3 }); texto(v, { cuerpo: 12.5, letra: fuerte, abajo: 9 }); };
   const fecha = f => (f ? new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString('es-AR') : '');
@@ -53,25 +52,10 @@ export async function armarCarpeta({ x, b, r, empresa, adjuntosOC = [], adjuntos
   if (oc) dato('Orden de compra', `N.º ${oc.numero}, del ${fecha(oc.fecha)}, ${plata(oc.monto)}`);
   if (f) dato('Factura', `${f.tipo} ${f.numero}, del ${fecha(f.fecha)}, ${plata(f.monto)}`);
 
+  // La misma hoja que se imprime, con el diseño de ese presupuesto.
   if (b) {
-    encabezado(`Presupuesto ${b.budgetNumber ? `N.º ${b.budgetNumber}` : ''}`);
-    if (b.description) { texto(b.description); y -= 10; }
-    const detalle = b.showDetail !== false;
-    const filas = [...(b.partsUsed || []).map(i => [i.name, i.qty, i.cost * i.qty]), ...(b.extras || []).map(e => [e.desc, e.qty || 1, e.price * (e.qty || 1)]), ...(Number(b.laborCost) ? [[presupuestoCfg().mano, '', b.laborCost]] : [])];
-    filas.forEach(([n, q, t]) => {
-      const l = partir(Number(q) > 1 ? `${n} (${q})` : n, normal, 11, 370);
-      lugar(l.length * 16 + 14);
-      const arriba = y - 11;
-      l.forEach(s => { y -= 11; hoja.drawText(s, { x: M, y, size: 11, font: normal, color: TINTA }); y -= 5; });
-      if (detalle) derecha(plata(t), arriba);
-      raya();
-    });
-    lugar(40); y -= 20;
-    hoja.drawText('Total', { x: M, y, size: 15, font: fuerte, color: TINTA });
-    derecha(plata(totalDe(b)), y, 15, fuerte);
-    y -= 20;
-    condiciones(b).forEach(t => texto(t, { cuerpo: 10.5 }));
-    if (presupuestoCfg().pie) texto(presupuestoCfg().pie, { cuerpo: 9.5, color: SUAVE });
+    const hojas = await PDFDocument.load(await pdfPresupuesto(b, empresa));
+    (await pdf.copyPages(hojas, hojas.getPageIndices())).forEach(p => pdf.addPage(p));
   }
 
   const bytes = async d => new Uint8Array(await (await fetch(d)).arrayBuffer());

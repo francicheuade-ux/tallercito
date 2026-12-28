@@ -12,6 +12,7 @@ import { escanear, hacer, avisar } from '../ui/avisos';
 import { reemplazar, useCompu } from '../ui/ruta';
 import { lista } from '../nucleo/config';
 import { verPresupuesto } from '../nucleo/imprimir';
+import { disenoDe } from '../nucleo/diseno';
 
 
 // desde: una patente, un turno (t:id) o una orden con cosas para presupuestar (o:id).
@@ -29,7 +30,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
       : turno ? { plate: turno.plate, vehicle: turno.vehicle, clientId: turno.clientId, description: turno.motivo } : {});
     const items = [...(o.partsUsed || []), ...(o.extras || []).map(e => ({ name: e.desc, qty: Number(e.qty) || 1, cost: e.price }))];
     return { plate: o.plate || formatearPatente(patente), vehicle: o.vehicle || '', km: o.km || '', interno: o.interno || '', dependencia: o.dependencia || '', clientId: o.clientId || '', clientName: o.clientName || '',
-      description: o.description || '', notes: o.notes || '', items, laborCost: o.laborCost || '', empresaId: o.empresaId || empresas[0]?.id || '1', showDetail: o.showDetail !== false };
+      description: o.description || '', notes: o.notes || '', items, laborCost: o.laborCost || '', empresaId: o.empresaId || empresas[0]?.id || '1' };
   });
   const jobs = useDato('jobs');
   // Trabajos armados que se sumaron. Si después se borra su texto, dejan de contar.
@@ -102,7 +103,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
       const suyas = original?.tareas || [], tareas = [...new Set(vigentes.flatMap(a => a.tareas || []))].filter(t => !suyas.some(x => x.t === t)).map(t => ({ t, ok: false }));
       if (esOrden && tareas.length) datos.tareas = [...suyas, ...tareas];
       if (esOrden) { if (original) { await actualizarOrden(id, datos); return ['orden', id]; } const nueva = await crearOrden({ ...datos, status: queda, ...(turno?.mecanico ? { mecanico: turno.mecanico } : {}) }); if (queda === 'entregado' && vehicleId && esService(datos)) await guardarVehiculo({ id: vehicleId, proximo: null, avisado: '' }); if (turno) await guardarTurno({ id: turno.id, estado: 'llego', repairId: nueva }); return ['orden', nueva]; }
-      const p = { ...datos, empresaId: f.empresaId, showDetail: f.showDetail, extras: [] };
+      const p = { ...datos, empresaId: f.empresaId, extras: [] };
       if (original) {
         await actualizarPresupuesto(id, p);
         if (orden && tambien) await actualizarOrden(orden.id, datos);
@@ -201,7 +202,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
           <section className="panel formulario">
             {orden && <label className="interruptor"><input type="checkbox" checked={tambien} onChange={e => setTambien(e.target.checked)} /><span>Pasar los cambios a la orden de trabajo<br /><span className="suave chica">{tambien ? 'La orden queda con estos mismos repuestos y precios.' : 'La orden queda como está.'}</span></span></label>}
             {empresas.length > 1 && <Campo etiqueta="Empresa que presupuesta"><select value={f.empresaId} onChange={e => set({ empresaId: e.target.value })}>{empresas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>}
-            <label className="interruptor"><input type="checkbox" checked={f.showDetail} onChange={e => set({ showDetail: e.target.checked })} />Mostrar el precio de cada repuesto al imprimir</label>
+            <p className="suave chica">Cómo se ve la hoja lo cambiás después de guardar, en «Cambiar la hoja».</p>
           </section>
         )}
 
@@ -210,14 +211,14 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
           <button className="btn primario" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>
-      {!esOrden && compu && <Papel b={{ ...original, ...f, budgetNumber: original?.budgetNumber, date: original?.date, clientName: cliente?.name || nuevo?.name || f.clientName, vehicle: original?.vehicle || (deOrden && !vehiculo) ? f.vehicle : (vehiculo && descripcionVehiculo(vehiculo)) || descripcionVehiculo(auto), interno: organismo ? interno : '', dependencia: organismo ? dependencia : '', partsUsed: itemsLimpios(f.items), extras: [], laborCost: num(f.laborCost) }} empresa={empresas.find(x => x.id === f.empresaId) || empresas[0]} />}
+      {!esOrden && compu && <Papel b={{ ...original, ...f, budgetNumber: original?.budgetNumber, date: original?.date, clientName: cliente?.name || nuevo?.name || f.clientName, vehicle: original?.vehicle || (deOrden && !vehiculo) ? f.vehicle : (vehiculo && descripcionVehiculo(vehiculo)) || descripcionVehiculo(auto), interno: organismo ? interno : '', dependencia: organismo ? dependencia : '', partsUsed: itemsLimpios(f.items), extras: [], laborCost: num(f.laborCost) }} organismo={organismo} empresa={empresas.find(x => x.id === f.empresaId) || empresas[0]} />}
       </div>
     </form>
   );
 }
 
 // La hoja que recibe el cliente, actualizada mientras se escribe.
-function Papel({ b, empresa }) {
-  const html = useDeferredValue(verPresupuesto(b, empresa));
+function Papel({ b, empresa, organismo }) {
+  const html = useDeferredValue(verPresupuesto(b, empresa, undefined, disenoDe(b, organismo)));
   return <aside className="papel" aria-label="Así se imprime"><iframe title="Vista previa del presupuesto" sandbox="" srcDoc={html} tabIndex={-1} /></aside>;
 }

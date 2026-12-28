@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { leer, useDato } from '../nucleo/almacen';
 import { guardarTaller } from '../nucleo/acciones';
 import { ABAJO, DIAS, EJEMPLO, LISTAS, MENSAJES, PRESUPUESTO, conPresupuesto, dias, lista, mensaje, modeloDe } from '../nucleo/config';
+import { modelos } from '../nucleo/diseno';
 import { verPresupuesto } from '../nucleo/imprimir';
 import { Campo, Hoja } from './piezas';
 import { hacer } from './avisos';
+import { ir } from './ruta';
 
 const guardar = cambios => guardarTaller({ ...leer().config.tallerConfig, ...cambios });
 const PARTES = [
-  { id: 'presupuesto', titulo: 'Presupuestos', detalle: 'Validez, forma de pago, garantía, textos y color', ver: FormPresupuesto },
+  { id: 'modelos', titulo: 'Modelos de presupuesto', detalle: 'Diseñá la hoja para cada tipo de cliente', ver: Modelos },
+  { id: 'presupuesto', titulo: 'Textos de los presupuestos', detalle: 'Validez, forma de pago, garantía, textos y color', ver: FormPresupuesto },
   { id: 'mensajes', titulo: 'Mensajes de WhatsApp', detalle: 'Lo que se escribe solo en cada aviso', ver: Mensajes },
   { id: 'listas', titulo: 'Listas', detalle: 'Formas de pago, gastos, control del auto', ver: Listas },
   { id: 'plazos', titulo: 'Plazos y avisos', detalle: 'Cuántos días esperar antes de avisarte', ver: Plazos },
@@ -25,6 +28,16 @@ export default function Personalizar() {
       <div className="lista">{PARTES.map(p => <button className="fila" key={p.id} onClick={() => setAbierta(p.id)}><span className="medio"><span className="t">{p.titulo}</span><span className="d">{p.detalle}</span></span><ChevronRight aria-hidden /></button>)}</div>
       <Hoja abierta={!!parte} cerrar={cerrar} titulo={parte?.titulo} ancha>{Ver && <Ver cerrar={cerrar} />}</Hoja>
     </section>
+  );
+}
+
+function Modelos() {
+  useDato('config');
+  return (
+    <div className="formulario">
+      <div className="lista">{modelos().map(x => <button className="fila" key={x.id} onClick={() => ir('modelo', x.id)}><span className="medio"><span className="t">{x.nombre}</span><span className="d">{{ organismo: 'Sale elegido con municipalidades y organismos', particular: 'Sale elegido con los demás clientes' }[x.para] || 'Lo elegís en cada presupuesto'}</span></span><ChevronRight aria-hidden /></button>)}</div>
+      <button className="btn gris" onClick={() => ir('modelo', 'nuevo')}><Plus />Modelo nuevo</button>
+    </div>
   );
 }
 

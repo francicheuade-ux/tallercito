@@ -8,6 +8,7 @@
   --verde:#0B7A4B; --verde-fondo:#DDF5E8; --ambar:#8A5300; --ambar-fondo:#FFF0D1; --rojo:#C0271D; --rojo-fondo:#FFE8E5;
   --r1:10px; --r2:14px; --r3:20px;
   --sombra:0 1px 2px rgba(21,24,30,.05); --sombra-alta:0 12px 40px rgba(21,24,30,.18);
+  --flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235C6470' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --letra:'Geist Variable',system-ui,sans-serif;
   /* nombres que usa el escáner */
   --grafito:var(--tinta); --llave:var(--suave); --piso:var(--hundido); --amarillo:#5B7CFF; --amarillo-osc:var(--ambar);
@@ -32,7 +33,7 @@ svg{width:20px;height:20px;flex-shrink:0;stroke-width:1.9}
 .contenido>.angosta{max-width:760px}
 .lateral{display:none}
 .barra{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;height:66px;padding:0 6px;border-radius:24px;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(21,24,30,.06),var(--sombra-alta)}
-.barra button{display:grid;justify-items:center;gap:3px;height:54px;align-content:center;border-radius:18px;font-size:12px;font-weight:550;color:var(--tenue);min-width:0}
+.barra button{display:grid;justify-items:center;gap:3px;height:54px;align-content:center;border-radius:18px;font-size:13px;font-weight:560;color:var(--suave);min-width:0}
 .barra button[aria-current]{color:var(--azul)}
 .barra svg{width:23px;height:23px}
 .barra .scan{width:56px;justify-self:center;border-radius:18px;background:var(--azul);color:#fff}
@@ -74,7 +75,7 @@ svg{width:20px;height:20px;flex-shrink:0;stroke-width:1.9}
 .pestanas::-webkit-scrollbar{display:none}
 .pestanas button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:11px;font-weight:560;font-size:14.5px;color:var(--suave);display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .pestanas button[aria-pressed=true]{background:var(--papel);color:var(--tinta);box-shadow:0 1px 3px rgba(21,24,30,.12)}
-.cuenta{font-size:12.5px;font-weight:600;min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:rgba(21,24,30,.08);display:grid;place-items:center}
+.cuenta{font-size:13px;font-weight:620;color:var(--tinta);min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:rgba(21,24,30,.08);display:grid;place-items:center}
 .pestanas [aria-pressed=true] .cuenta{background:var(--azul-fondo);color:var(--azul)}
 
 /* ── Patente ── */
@@ -243,13 +244,13 @@ button.fila:hover{background:#FAFBFC}
 .campo .etiqueta{font-size:14.5px;font-weight:560}
 .campo input,.campo select,.campo textarea,.campo-plata{width:100%;min-height:48px;border-radius:12px;border:0;box-shadow:inset 0 0 0 1px var(--linea-fuerte);background:var(--papel);padding:0 14px;font-size:16px;outline:0}
 .campo textarea{padding:12px 14px;min-height:88px;resize:vertical;line-height:1.4}
-.campo select{appearance:none;padding-right:38px;background:var(--papel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235C6470' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 13px center}
+.campo select{appearance:none;padding-right:38px;background:var(--papel) var(--flecha) no-repeat right 13px center}
 .campo input:focus,.campo select:focus,.campo textarea:focus,.campo-plata:focus-within{box-shadow:inset 0 0 0 2px var(--azul)}
 .con-error input,.con-error textarea,.con-error .campo-plata{box-shadow:inset 0 0 0 2px var(--rojo)}
 .msj-error{color:var(--rojo);font-size:14px;font-weight:520}
 .ayuda{color:var(--suave);font-size:14px}
 .campo-plata{display:flex;align-items:center;gap:6px;color:var(--suave)}
-.campo-plata input,.campo .campo-plata input{border:0;box-shadow:none!important;min-height:0;padding:0;background:none;color:var(--tinta);outline:0;width:100%;min-width:0;border-radius:0}
+.campo-plata input,.campo .campo-plata input{border:0;box-shadow:none!important;min-height:0;align-self:stretch;padding:0;background:none;color:var(--tinta);outline:0;width:100%;min-width:0;border-radius:0}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
 .trio{display:grid;grid-template-columns:1fr 1fr 84px;gap:10px}
 .campo input.patente-input{font-size:24px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;min-height:60px}
@@ -268,15 +269,15 @@ button.fila:hover{background:#FAFBFC}
 .elegido{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r2);background:var(--azul-fondo)}
 .elegido .medio{flex:1;min-width:0}
 .contador{display:inline-flex;align-items:center;border-radius:11px;background:var(--hundido);flex-shrink:0}
-.contador button{width:40px;height:40px;display:grid;place-items:center}
+.contador button{width:46px;height:46px;display:grid;place-items:center}
 .contador svg{width:17px;height:17px}
 .contador>span{min-width:22px;text-align:center;font-weight:620}
 .item{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--linea)}
 .item:first-child{border-top:0;padding-top:0}
 .item .arriba{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:570}
 .item .abajo{display:flex;gap:10px;align-items:center}
-.item .campo-plata{flex:1;min-width:0;min-height:42px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--linea-fuerte);padding:0 12px}
-.item .icono-btn{width:36px;height:36px;color:var(--suave)}
+.item .campo-plata{flex:1;min-width:0;min-height:46px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--linea-fuerte);padding:0 12px}
+.item .icono-btn{color:var(--suave)}
 .item input.nombre{flex:1;min-width:0;border:0;border-bottom:1.5px solid var(--linea-fuerte);height:38px;outline:0;background:none}
 .item input.nombre:focus{border-color:var(--azul)}
 .guardar{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));z-index:10;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--papel);border-radius:22px;padding:10px 10px 10px 18px;box-shadow:0 0 0 1px rgba(21,24,30,.05),var(--sombra-alta)}
@@ -479,7 +480,7 @@ button.fila:hover{background:#FAFBFC}
 /* Repuestos en un solo renglón cuando hay lugar */
 .items{container:items/inline-size}
 @container items (min-width:460px){
-  .item{grid-template-columns:minmax(0,1fr) auto 130px 84px 36px;align-items:center;gap:10px;padding:8px 0}
+  .item{grid-template-columns:minmax(0,1fr) auto 130px 84px 44px;align-items:center;gap:10px;padding:8px 0}
   .item .arriba,.item .abajo{display:contents}
   .item>.arriba>:first-child{grid-column:1;grid-row:1;font-weight:570}
   .item .contador{grid-column:2;grid-row:1} .item .campo-plata{grid-column:3;grid-row:1} .item .abajo>.suave{grid-column:4;grid-row:1;text-align:right} .item .icono-btn{grid-column:5;grid-row:1}
@@ -522,7 +523,7 @@ button.fila:hover{background:#FAFBFC}
 @media(prefers-reduced-motion:reduce){.cam-destello,.cam-disparo.leyendo{animation:none}}
 
 /* ═══ Proceso del taller ═══ */
-.mecanico-reloj{display:flex;gap:10px;align-items:center} .mecanico-reloj select{flex:1;min-width:0;height:46px;border:0;border-radius:12px;padding:0 12px;background:var(--papel);box-shadow:inset 0 0 0 1px var(--linea-fuerte)}
+.mecanico-reloj{display:flex;gap:10px;align-items:center} .mecanico-reloj select{flex:1;min-width:0;height:46px;border:0;border-radius:12px;padding:0 38px 0 12px;appearance:none;background:var(--papel) var(--flecha) no-repeat right 13px center;box-shadow:inset 0 0 0 1px var(--linea-fuerte)}
 .btn.andando{background:var(--verde-fondo);color:var(--verde);box-shadow:none}
 .tareas{margin-top:12px} .tareas>div{display:flex;align-items:center;border-top:1px solid var(--linea)} .tareas>div:first-child{border-top:0}
 .tareas label{flex:1;display:flex;gap:12px;align-items:center;min-height:48px;cursor:pointer;overflow-wrap:anywhere} .tareas input{width:24px;height:24px;flex-shrink:0;accent-color:var(--azul)} .tareas input:checked+span{color:var(--suave);text-decoration:line-through} .tareas .icono-btn{color:var(--suave)}
@@ -651,3 +652,15 @@ button.fila:hover{background:#FAFBFC}
 .lugar-botones{display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px} .lugar-botones .btn.primario:first-child{grid-column:1/-1} .fila>input[type=checkbox]{width:22px;height:22px;flex-shrink:0}
 .cuantos{display:grid;grid-template-columns:56px 1fr 56px;gap:8px} .cuantos input{text-align:center;font-size:24px;font-weight:650} .cuantos .btn{padding:0;min-height:54px} .llegada-fin{padding-left:10px} .llegada-fin .btn{flex:1;padding-inline:10px}
 .lugar-botones .btn:nth-child(4):last-child{grid-column:1/-1} @media(min-width:960px){.contenido>.angosta.llegada{max-width:620px}}
+
+/* ── Celular: lo de todos los días arriba, el resto en renglones que se abren ── */
+.rapidos{display:grid;grid-template-columns:1fr 1fr;gap:8px} .rapidos .btn{min-height:54px;border-radius:16px;font-size:16px}
+.pliegue{background:var(--papel);border-radius:var(--r3);box-shadow:var(--sombra);min-width:0}
+.pliegue>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 16px;cursor:pointer;list-style:none;border-radius:var(--r3)} .pliegue>summary::-webkit-details-marker{display:none}
+.pliegue>summary b{font-weight:620;font-size:17px;white-space:nowrap} .pliegue .dato{flex:1;min-width:0;text-align:right;color:var(--suave);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pliegue>summary svg{margin-left:auto;color:var(--suave);transition:transform .16s} .pliegue .dato+svg{margin-left:0} .pliegue[open]>summary svg{transform:rotate(180deg)}
+.pliegue .panel{box-shadow:none;background:none;padding:2px 16px 16px}
+.pliegue>.panel>.titulo-panel:first-child{justify-content:flex-end} .pliegue>.panel>h2:first-child,.pliegue>.panel>.titulo-panel:first-child>h2{display:none} .pliegue>.panel>.titulo-panel:first-child:not(:has(>:not(h2))){display:none}
+.recuperado{align-items:center;justify-content:space-between;margin-bottom:12px} .recuperado .enlace{flex-shrink:0}
+.parejos{margin-bottom:12px} .parejos .btn{flex:1}
+@media(max-width:959.98px){.pestanas{flex-wrap:wrap;overflow:visible} .pestanas button{min-height:44px} .cabecera .textos p{text-wrap:balance}}

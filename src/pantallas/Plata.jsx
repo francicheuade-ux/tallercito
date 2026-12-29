@@ -222,7 +222,7 @@ function FormGasto({ g, cerrar }) {
   };
   return (
     <form className="formulario" onSubmit={enviar}>
-      <Campo etiqueta="Cuánto"><CampoPlata valor={f.monto} cambiar={monto => setF({ ...f, monto })} autoFocus /></Campo>
+      <Campo etiqueta="Cuánto"><CampoPlata valor={f.monto} cambiar={monto => setF({ ...f, monto })} data-foco /></Campo>
       <div className="opciones" role="group" aria-label="En qué">{listaCon('rubros', f.rubro).map(r => <button type="button" key={r} aria-pressed={f.rubro === r} onClick={() => setF({ ...f, rubro: r })}>{r}</button>)}</div>
       <Campo etiqueta="Detalle"><input value={f.detalle} onChange={pon('detalle')} placeholder="Luz de diciembre" /></Campo>
       <div className="par"><Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={pon('fecha')} required /></Campo><Campo etiqueta="Pagaste con"><select value={f.medio} onChange={pon('medio')}>{listaCon('medios', f.medio).map(m => <option key={m}>{m}</option>)}</select></Campo></div>

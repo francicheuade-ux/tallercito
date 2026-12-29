@@ -27,11 +27,11 @@ const AYUDA = {
 };
 
 // Escucha, entiende y deja corregir. r: el auto del que se habla; si no se sabe, sale de ordenes.
-export function useDictado({ r, ordenes, arranca = true, inicial = '' }) {
+export function useDictado({ r, ordenes, arranca = true, inicial = '', hechas }) {
   const [oyendo, setOyendo] = useState(() => arranca && !!voz());
   const [ayuda, setAyuda] = useState(() => (!arranca || voz() ? '' : AYUDA.otro));
   const [texto, setTexto] = useState(inicial);
-  const [partes, setPartes] = useState(() => (inicial ? interpretar(inicial, r) : []));
+  const [partes, setPartes] = useState(() => hechas || (inicial ? interpretar(inicial, r) : []));
   const [elegido, setElegido] = useState(r?.id || '');
   const oido = useRef(null), dicho = useRef(inicial), aMano = useRef('');
 

@@ -36,7 +36,7 @@ function Form({ b, cerrar, abrir }) {
   return (
     <form className="formulario" onSubmit={enviar}>
       <div className="elegido"><span className="medio"><b>{b.vehicle}</b><br /><span className="suave chica">Presupuestado: {plata(total)}</span></span><Patente p={b.plate} /></div>
-      <Campo etiqueta="Número"><input value={f.numero} required pattern=".*\S.*" autoFocus onChange={e => setF({ ...f, numero: e.target.value })} /></Campo>
+      <Campo etiqueta="Número"><input value={f.numero} required pattern=".*\S.*" data-foco onChange={e => setF({ ...f, numero: e.target.value })} /></Campo>
       <div className="par">
         <Campo etiqueta="Importe"><Plata valor={f.monto} cambiar={monto => setF({ ...f, monto })} required /></Campo>
         <Campo etiqueta="Fecha"><input type="date" value={f.fecha} required onChange={e => setF({ ...f, fecha: e.target.value })} /></Campo>

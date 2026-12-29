@@ -31,10 +31,13 @@ export default function Stock({ vista: inicial }) {
   const lista = inventory.filter(p => (vista === 'sinlugar' ? !p.location?.trim() : q || vista === 'todos' || bajo(p)) && (!cat || p.categoryId === cat) && buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.supplier, p.description, categoria(p)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
   const valor = inventory.reduce((s, p) => s + Math.max(0, Number(p.quantity) || 0) * (Number(p.cost) || 0), 0);
+  const precios = vista !== 'armados' && !enLugares && inventory.length > 0 && <button className="btn" aria-label="Actualizar precios" onClick={() => ir('precios')}><Percent />Precios</button>;
+  const etiquetar = (enLugares ? lugares : vista === 'armados' ? [] : lista).length > 0 && <button className="btn" aria-label="Imprimir etiquetas" onClick={() => setEtiquetas(enLugares ? lugares.map(l => ({ lugar: l.nombre, n: 1 })) : lista.map(p => ({ id: p.id, n: 1 })))}><QrCode />Etiquetas</button>;
   return (
     <div className="angosta">
-      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}>{vista !== 'armados' && !enLugares && inventory.length > 0 && <button className="btn" aria-label="Actualizar precios" onClick={() => ir('precios')}><Percent />{compu && 'Precios'}</button>}{(enLugares ? lugares : vista === 'armados' ? [] : lista).length > 0 && <button className="btn" aria-label="Imprimir etiquetas" onClick={() => setEtiquetas(enLugares ? lugares.map(l => ({ lugar: l.nombre, n: 1 })) : lista.map(p => ({ id: p.id, n: 1 })))}><QrCode />{compu && 'Etiquetas'}</button>}<button className={`btn ${['todos', 'reponer'].includes(vista) ? '' : 'primario'}`} onClick={() => (enLugares ? setCreando(true) : vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
+      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}>{compu && precios}{compu && etiquetar}<button className={`btn ${['todos', 'reponer'].includes(vista) ? '' : 'primario'}`} onClick={() => (enLugares ? setCreando(true) : vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
       {['todos', 'reponer'].includes(vista) && <button className="btn primario grande ancho" style={{ marginBottom: 12 }} onClick={() => ir('llegada')}><Truck />Llegó mercadería</button>}
+      {!compu && (precios || etiquetar) && <div className="botones parejos">{precios}{etiquetar}</div>}
       <Buscador valor={q} cambiar={setQ} placeholder={enLugares ? 'Mueble, estante o repuesto' : 'Nombre, código, estante o proveedor'} />
       <Pestanas etiqueta="Ver" valor={vista} cambiar={verVista} opciones={[{ id: 'todos', titulo: 'Todos' }, { id: 'reponer', titulo: 'Para reponer', cuenta: inventory.filter(bajo).length }, { id: 'lugares', titulo: 'Muebles y estantes' }, ...(vista === 'sinlugar' ? [{ id: 'sinlugar', titulo: 'Sin lugar' }] : []), { id: 'armados', titulo: 'Trabajos armados' }]} />
       <HojaEtiquetas pedido={etiquetas} cerrar={() => setEtiquetas(null)} />
@@ -84,8 +87,8 @@ const margen = p => (Number(p.cost) > 0 && Number(p.salePrice) > 0 ? Math.round(
 // Se escribe el precio directo en la tabla; se guarda al salir de la celda o con Enter.
 function CeldaPrecio({ p, campo, nombre }) {
   const actual = Number(p[campo]) || 0;
-  const [v, setV] = useState(actual ? String(actual) : '');
+  const [v, setV] = useState(actual ? String(actual) : ''), [escribe, setEscribe] = useState(false);
   const guardar = () => { if (num(v) !== actual) hacer(() => guardarProducto({ id: p.id, [campo]: v }), 'Precio guardado'); };
-  return <input className="celda" inputMode="decimal" value={v} placeholder="Cargar" aria-label={`${nombre} de ${p.name}`} onClick={e => e.stopPropagation()} onChange={e => setV(e.target.value)} onBlur={guardar}
+  return <input className="celda" inputMode="decimal" value={escribe || !v ? v : plata(num(v))} placeholder="Cargar" onFocus={() => setEscribe(true)} aria-label={`${nombre} de ${p.name}`} onClick={e => e.stopPropagation()} onChange={e => setV(e.target.value)} onBlur={() => { setEscribe(false); guardar(); }}
     onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); setV(actual ? String(actual) : ''); } }} />;
 }

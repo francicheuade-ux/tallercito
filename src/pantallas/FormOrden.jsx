@@ -1,9 +1,9 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { ScanLine, Plus } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { guardarJuntos, crearPresupuesto, guardarCliente, guardarVehiculo } from '../nucleo/acciones';
 import { normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, num, plata } from '../nucleo/reglas';
-import { Cabecera, Campo, Patente, Vacio } from '../ui/piezas';
+import { Cabecera, Campo, Patente, Recuperado, Vacio } from '../ui/piezas';
 import ElegirCliente from '../ui/ElegirCliente';
 import EditorPrecio from '../ui/EditorPrecio';
 import CambiarTambien from '../ui/CambiarTambien';
@@ -12,6 +12,9 @@ import { guardable, precioDe, totalPrecio } from '../nucleo/precio';
 import { baseDe } from '../nucleo/trabajos';
 import { hallazgos, textoHallazgo } from '../nucleo/proceso';
 import { escanear, hacer, avisar } from '../ui/avisos';
+import { irAlError } from '../ui/errores';
+import { useBorrador } from '../ui/useBorrador';
+import { leerBorrador } from '../nucleo/borrador';
 import { reemplazar, useCompu } from '../ui/ruta';
 import { lista } from '../nucleo/config';
 import { verPresupuesto } from '../nucleo/imprimir';
@@ -20,7 +23,12 @@ import { disenoDe } from '../nucleo/diseno';
 
 // Edita una orden o un presupuesto, o arma un presupuesto nuevo. Las órdenes nuevas entran por Entra.jsx.
 // desde: una patente o una orden con cosas para presupuestar (o:id).
-export default function FormOrden({ tipo, id, patente: desde = '' }) {
+export default function FormOrden(p) {
+  const [vez, setVez] = useState(0);
+  return <Formulario key={vez} {...p} deCero={() => setVez(vez + 1)} />;
+}
+
+function Formulario({ tipo, id, patente: desde = '', deCero }) {
   const repairs = useDato('repairs'), budgets = useDato('budgets'), vehicles = useDato('vehicles'), clients = useDato('clients');
   const empresas = useDato('config').tallerConfig?.empresas || [];
   const esOrden = tipo === 'orden';
@@ -28,17 +36,22 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const patente = desde.startsWith('o:') ? '' : desde;
   const original = id && (esOrden ? repairs : budgets).find(x => x.id === id);
 
-  const [f, setF] = useState(() => {
+  const form = useRef(null);
+  const [limpio] = useState(() => {
     const o = original || (deOrden ? { plate: deOrden.plate, vehicle: deOrden.vehicle, km: deOrden.km, interno: deOrden.interno, dependencia: deOrden.dependencia, clientId: deOrden.clientId, clientName: deOrden.clientName, description: hallazgos(deOrden).map(textoHallazgo).join('\n') } : {});
     return { plate: o.plate || formatearPatente(patente), vehicle: o.vehicle || '', km: o.km || '', interno: o.interno || '', dependencia: o.dependencia || '', clientId: o.clientId || '', clientName: o.clientName || '',
       description: o.description || '', notes: o.notes || '', precio: precioDe(o), empresaId: o.empresaId || empresas[0]?.id || '1' };
   });
+  const clave = `${tipo}:${id || desde || 'nuevo'}`, base = JSON.stringify(limpio);
+  const [b] = useState(() => leerBorrador(clave, base));
+  const [f, setF] = useState(b?.f || limpio);
   const jobs = useDato('jobs');
   // Trabajos armados que se sumaron. Si después se borra su texto, dejan de contar.
-  const [armados, setArmados] = useState(() => (original?.trabajos || []).map(x => ({ id: x, description: (jobs.find(j => j.id === x) || jobs.find(j => j.base === x) || baseDe(x))?.description })));
+  const [armados, setArmados] = useState(() => b?.armados || (original?.trabajos || []).map(x => ({ id: x, description: (jobs.find(j => j.id === x) || jobs.find(j => j.base === x) || baseDe(x))?.description })));
   const vigentes = armados.filter(a => a.description && f.description.includes(a.description));
-  const [auto, setAuto] = useState({ make: '', model: '', year: '' });
-  const [nuevo, setNuevo] = useState(null); // cliente nuevo
+  const [auto, setAuto] = useState(b?.auto || { make: '', model: '', year: '' });
+  const [nuevo, setNuevo] = useState(b?.nuevo || null); // cliente nuevo
+  const terminado = useBorrador(clave, base, { f, armados, auto, nuevo }, b);
   const [err, setErr] = useState({});
   const [ocupado, setOcupado] = useState(false);
   const compu = useCompu();
@@ -71,7 +84,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
     if (!esOrden && !f.description.trim()) er.description = 'Contá qué incluye.';
     if (f.precio.items.some(i => !i.name?.trim())) er.items = 'Hay un repuesto sin nombre.';
     setErr(er);
-    if (Object.keys(er).length) { avisar(Object.values(er)[0], 'error'); return; }
+    if (Object.keys(er).length) { avisar(Object.values(er)[0], 'error'); irAlError(form.current); return; }
     setOcupado(true);
     const destino = await hacer(async () => {
       let c = cliente;
@@ -101,16 +114,17 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
       if (original) { await guardarJuntos({ b: { id, datos: p }, r: tambien && { id: unidos.r.id, datos: compartido(unidos.r) } }); return ['presupuesto', id]; }
       return ['presupuesto', await crearPresupuesto(p)];
     }, original ? 'Cambios guardados' : 'Presupuesto guardado');
-    if (destino) reemplazar(...destino); else setOcupado(false);
+    if (destino) { terminado(); reemplazar(...destino); } else setOcupado(false);
   };
 
   const titulo = esOrden ? 'Editar orden' : (original ? 'Editar presupuesto' : 'Nuevo presupuesto');
 
   return (
-    <form className={esOrden ? 'editor' : 'editor con-papel'} onSubmit={guardar} noValidate>
+    <form ref={form} className={esOrden ? 'editor' : 'editor con-papel'} onSubmit={guardar} noValidate>
       <Cabecera titulo={titulo} atras={[esOrden ? 'taller' : 'presupuestos']} />
       <div className="editor-cuerpo">
       <div className="pila editor-campos">
+        {b && <Recuperado deCero={() => { terminado(); deCero(); }} />}
         <section className="panel formulario">
           <Campo etiqueta="Patente" error={err.plate}>
             <span className="con-boton">

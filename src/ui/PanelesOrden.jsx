@@ -21,7 +21,7 @@ export function useMecanicos() {
 }
 
 // ── Quién lo hace, qué falta y cuánto tiempo lleva ──
-export function PanelTrabajo({ r }) {
+export function PanelTrabajo({ r, sinHablar }) {
   const mecanicos = useMecanicos(), sesion = useDato('sesion');
   const [nueva, setNueva] = useState('');
   const [, latido] = useState(0);
@@ -50,7 +50,7 @@ export function PanelTrabajo({ r }) {
       {tareas.length > 0 && <div className="tareas">{tareas.map((t, i) => (
         <div key={i}><label><input type="checkbox" checked={!!t.ok} onChange={() => guardar({ tareas: tareas.map((x, j) => (j === i ? { ...x, ok: !x.ok } : x)) })} /><span>{t.t}</span></label>
           <button className="icono-btn" onClick={() => guardar({ tareas: tareas.filter((_, j) => j !== i) })} aria-label={`Quitar ${t.t}`}><X /></button></div>))}</div>}
-      {r.status !== 'entregado' && <div className="botones" style={{ marginTop: 12 }}><BotonHablar r={r} className="btn gris" /></div>}
+      {r.status !== 'entregado' && !sinHablar && <div className="botones" style={{ marginTop: 12 }}><BotonHablar r={r} className="btn gris" /></div>}
       {r.status !== 'entregado' && <form className="con-boton nueva-tarea" onSubmit={sumarTarea}><input value={nueva} onChange={e => setNueva(e.target.value)} placeholder="Agregar tarea" aria-label="Agregar tarea" enterKeyHint="done" /><button className="btn gris" aria-label="Agregar" disabled={!nueva.trim()}><Plus /></button></form>}
     </section>
   );

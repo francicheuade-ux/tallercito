@@ -8,8 +8,11 @@ import { abiertaDe, historialDe, kmDe, partirAuto } from '../nucleo/proceso';
 import { descripcionVehiculo, esOrganismo, formatearPatente, normalizarPatente } from '../nucleo/reglas';
 import ElegirCliente from '../ui/ElegirCliente';
 import { Oyendo, Partes } from '../ui/Hablar';
-import { Cabecera, Campo, Patente, Pestanas } from '../ui/piezas';
+import { Cabecera, Campo, Patente, Pestanas, Recuperado } from '../ui/piezas';
 import { avisar, escanear, hacer } from '../ui/avisos';
+import { irAlError } from '../ui/errores';
+import { useBorrador } from '../ui/useBorrador';
+import { leerBorrador } from '../nucleo/borrador';
 import { reemplazar } from '../ui/ruta';
 import { useDictado } from '../ui/useDictado';
 
@@ -19,17 +22,24 @@ const completo = t => { const a = partirAuto(t || ''); return !!(a.make && a.mod
 
 // Un auto en el taller: qué se le hizo o qué le pasa, y los datos que no pueden faltar.
 // desde: una patente, h:patente para arrancar hablando, o un turno (t:id). taller: la tablet.
-export default function Entra({ desde = '', taller }) {
+export default function Entra(p) {
+  const [vez, setVez] = useState(0);
+  return <Formulario key={vez} {...p} deCero={() => setVez(vez + 1)} />;
+}
+
+function Formulario({ desde = '', taller, deCero }) {
   const repairs = useDato('repairs'), vehicles = useDato('vehicles'), clients = useDato('clients');
   const turno = useDato('appointments').find(t => desde === `t:${t.id}`);
   const hablando = desde.startsWith('h:'), fija = normalizarPatente(turno ? turno.plate : desde.replace(/^h:/, '').replace(/^t:.*/, ''));
-  const [plate, setPlate] = useState(() => formatearPatente(fija));
-  const [otro, setOtro] = useState(!!turno); // el auto tiene una orden abierta, pero esto es aparte
-  const [texto, setTexto] = useState(null), [km, setKm] = useState('');
-  const [elegido, setElegido] = useState(undefined); // undefined: el del auto; null: elegir otro
-  const [nuevo, setNuevo] = useState(undefined);
-  const [interno, setInterno] = useState(''), [dependencia, setDependencia] = useState('');
-  const [estado, setEstado] = useState('');
+  const clave = `entra:${turno ? turno.id : fija}`;
+  const [b] = useState(() => leerBorrador(clave));
+  const [plate, setPlate] = useState(() => b?.plate ?? formatearPatente(fija));
+  const [otro, setOtro] = useState(b?.otro ?? !!turno); // el auto tiene una orden abierta, pero esto es aparte
+  const [texto, setTexto] = useState(b?.texto ?? null), [km, setKm] = useState(b?.km || '');
+  const [elegido, setElegido] = useState(() => (b?.elegido ? clients.find(c => c.id === b.elegido) : b?.elegido)); // undefined: el del auto; null: elegir otro
+  const [nuevo, setNuevo] = useState(b?.nuevo);
+  const [interno, setInterno] = useState(b?.interno || ''), [dependencia, setDependencia] = useState(b?.dependencia || '');
+  const [estado, setEstado] = useState(b?.estado || '');
   const [err, setErr] = useState({}), [ocupado, setOcupado] = useState(false);
   const form = useRef(null);
 
@@ -49,7 +59,8 @@ export default function Entra({ desde = '', taller }) {
   const organismo = clienteNuevo ? clienteNuevo.tipo === 'organismo' : esOrganismo(cliente);
 
   const r = useMemo(() => abierta || { vehicle: nombre }, [abierta, nombre]);
-  const d = useDictado({ r, arranca: hablando, inicial: turno?.motivo || '' });
+  const d = useDictado({ r, arranca: hablando, inicial: b?.dicho ?? (turno?.motivo || ''), hechas: b?.partes });
+  const terminado = useBorrador(clave, '', { plate, otro, texto, km, elegido: elegido && elegido.id, nuevo, interno, dependencia, estado, dicho: d.oyendo ? '' : d.texto, partes: d.partes }, b);
   const termino = d.partes.some(p => p.tipo === 'terminar');
   const queda = estado || (termino || abierta?.status === 'listo' ? 'listo' : 'pendiente');
   const cambio = () => setErr({});
@@ -66,7 +77,7 @@ export default function Entra({ desde = '', taller }) {
     setErr(er);
     if (Object.keys(er).length) {
       avisar(Object.values(er)[0], 'error');
-      requestAnimationFrame(() => form.current?.querySelector('.con-error, .msj-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      irAlError(form.current);
       return;
     }
     setOcupado(true);
@@ -80,6 +91,7 @@ export default function Entra({ desde = '', taller }) {
       return nueva;
     }, taller ? 'Guardado' : '');
     if (!id) { setOcupado(false); return; }
+    terminado();
     if (!taller) reemplazar('orden', id, 'guardado');
     else if (leer().repairs.find(x => x.id === id)?.status === 'entregado') reemplazar('hoy');
     else reemplazar('orden', id);
@@ -98,6 +110,7 @@ export default function Entra({ desde = '', taller }) {
   return (
     <form className="entra" ref={form} onSubmit={guardar} noValidate>
       {taller ? <h1>{titulo}</h1> : <Cabecera titulo={titulo} atras={['taller']} />}
+      {b && <Recuperado deCero={() => { terminado(); deCero(); }} />}
       <div className="entra-dos">
         <section className="panel formulario">
           <Campo etiqueta="¿Qué le hiciste o qué le pasa?"><textarea value={d.texto} onChange={e => { d.entender(e.target.value, ''); cambio(); }} rows={3} placeholder="Cambié pastillas, falta purgar" /></Campo>

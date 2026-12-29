@@ -27,7 +27,7 @@ function FormCobro({ r, cerrar }) {
   };
   return (
     <form className="formulario" onSubmit={enviar}>
-      <Campo etiqueta="Cuánto entró"><Plata valor={f.monto} cambiar={monto => setF({ ...f, monto })} autoFocus /></Campo>
+      <Campo etiqueta="Cuánto entró"><Plata valor={f.monto} cambiar={monto => setF({ ...f, monto })} data-foco /></Campo>
       {organismo && <Campo etiqueta="Retenciones" ayuda="Lo que te descontaron: cuenta como cobrado, pero no entra a la caja."><Plata valor={f.retenciones} cambiar={v => setF({ ...f, retenciones: v, monto: num(f.monto) + num(f.retenciones) === saldo ? texto(saldo - num(v)) : f.monto })} /></Campo>}
       <div className="opciones" role="group" aria-label="Medio de pago">{lista('medios').map(m => <button type="button" key={m} aria-pressed={f.medio === m} onClick={() => setF({ ...f, medio: m })}>{m}</button>)}</div>
       <Campo etiqueta="Fecha"><input type="date" value={f.fecha} max={hoyISO()} required onChange={e => setF({ ...f, fecha: e.target.value })} /></Campo>

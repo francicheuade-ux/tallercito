@@ -52,7 +52,7 @@ function FormCliente({ c, luego }) {
   const pon = k => e => setF({ ...f, [k]: e.target.value });
   return (
     <form className="formulario" onSubmit={async e => { e.preventDefault(); const r = await hacer(() => guardarCliente({ ...(c.id ? { id: c.id } : {}), ...f, name: f.name.trim() }), 'Cliente guardado'); if (r) luego(r); }}>
-      <Campo etiqueta="Nombre"><input value={f.name} onChange={pon('name')} required pattern=".*\S.*" autoFocus={!c.id} /></Campo>
+      <Campo etiqueta="Nombre"><input value={f.name} onChange={pon('name')} required pattern=".*\S.*" data-foco={!c.id || undefined} /></Campo>
       <Pestanas etiqueta="Tipo de cliente" valor={f.tipo} cambiar={tipo => setF({ ...f, tipo, condicionIva: tipo === 'organismo' ? 4 : 5 })} opciones={[{ id: 'particular', titulo: 'Particular' }, { id: 'organismo', titulo: 'Municipalidad u organismo' }]} />
       <Campo etiqueta="Teléfono"><input type="tel" value={f.phone} onChange={pon('phone')} /></Campo>
       <div className="par"><Campo etiqueta="CUIT o DNI"><input inputMode="numeric" value={f.cuit} onChange={pon('cuit')} /></Campo><Campo etiqueta="Email"><input type="email" value={f.email} onChange={pon('email')} /></Campo></div>

@@ -73,7 +73,7 @@ function Nombre({ l, lugares }) {
   };
   return (
     <form className="formulario" onSubmit={enviar}>
-      <Campo etiqueta="Nombre" ayuda={otro ? `Ya existe ${otro.nombre}. Los dos quedan como uno solo.` : 'El QR ya pegado sigue sirviendo.'}><input value={t} onChange={e => setT(e.target.value)} required pattern=".*\S.*" maxLength={60} autoComplete="off" autoFocus /></Campo>
+      <Campo etiqueta="Nombre" ayuda={otro ? `Ya existe ${otro.nombre}. Los dos quedan como uno solo.` : 'El QR ya pegado sigue sirviendo.'}><input value={t} onChange={e => setT(e.target.value)} required pattern=".*\S.*" maxLength={60} autoComplete="off" data-foco /></Campo>
       <button className="btn primario">{otro ? `Juntar con ${otro.nombre}` : 'Guardar'}</button>
     </form>
   );

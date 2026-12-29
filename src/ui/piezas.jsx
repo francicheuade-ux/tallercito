@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, ChevronLeft, Search, Minus, Plus, CircleCheck, TriangleAlert } from 'lucide-react';
+import { X, ChevronLeft, ChevronDown, Search, Minus, Plus, CircleCheck, TriangleAlert } from 'lucide-react';
 import { formatearPatente, esPatenteVieja } from '../nucleo/reglas';
 import { volver } from './ruta';
 import { hacer } from './avisos';
@@ -13,17 +13,28 @@ export function Patente({ p, grande }) {
 export function Cabecera({ titulo, detalle, atras, children }) {
   return (
     <header className="cabecera">
-      {atras && <button className="icono-btn" onClick={() => volver(...atras)} aria-label="Volver"><ChevronLeft /></button>}
+      {atras && <button type="button" className="icono-btn" onClick={() => volver(...atras)} aria-label="Volver"><ChevronLeft /></button>}
       <div className="textos"><h1>{titulo}</h1>{detalle && <p>{detalle}</p>}</div>
       {children && <div className="acciones">{children}</div>}
     </header>
   );
 }
 
-export function Buscador({ valor, cambiar, placeholder }) {
+// En el celular, lo que no se usa siempre queda en un renglón que se abre. En la compu se ve todo.
+export function Pliegue({ plegar, titulo, dato, abierto = false, children }) {
+  if (!plegar) return children;
+  return <details className="pliegue" open={abierto}><summary><b>{titulo}</b>{dato && <span className="dato">{dato}</span>}<ChevronDown aria-hidden /></summary>{children}</details>;
+}
+
+// Avisa que se siguió lo que había quedado a medias.
+export function Recuperado({ deCero }) {
+  return <div className="alerta calma recuperado"><span>Seguís con lo que habías dejado a medias.</span><button type="button" className="enlace" onClick={deCero}>Empezar de cero</button></div>;
+}
+
+export function Buscador({ valor, cambiar, placeholder, foco }) {
   return (
     <label className="buscador"><Search aria-hidden />
-      <input type="search" value={valor} onChange={e => cambiar(e.target.value)} placeholder={placeholder} aria-label={placeholder} autoComplete="off" />
+      <input type="search" value={valor} onChange={e => cambiar(e.target.value)} placeholder={placeholder} aria-label={placeholder} autoComplete="off" data-foco={foco} />
     </label>
   );
 }
@@ -75,7 +86,7 @@ export function Hoja({ abierta, cerrar, titulo, children, ancha }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
-    if (abierta && !d.open) d.showModal();
+    if (abierta && !d.open) { d.showModal(); d.querySelector('[data-foco]')?.focus(); }
     if (!abierta && d.open) d.close();
   }, [abierta]);
   return (

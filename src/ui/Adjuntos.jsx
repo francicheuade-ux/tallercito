@@ -16,10 +16,11 @@ async function abrirPdf(f) {
 }
 
 // Fotos (y PDF, si se permite) guardados junto a una orden o un presupuesto.
-export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar, soloVer }) {
+export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar, alContar, soloVer }) {
   const [fotos, setFotos] = useState([]);
   const [ver, setVer] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
+  useEffect(() => { alContar?.(fotos.length); }, [fotos.length, alContar]);
   const cargar = () => leerFotos(id).then(l => { setFotos(l); alCambiar?.(l.length); }).catch(console.error);
   useEffect(() => { leerFotos(id).then(setFotos).catch(console.error); }, [id]);
   const subir = async archivos => {
@@ -55,7 +56,7 @@ export default function Adjuntos({ id, titulo, pdf, pegar, alCambiar, soloVer })
         {fotos.map(f => (esPdf(f)
           ? <button type="button" key={f.id} onClick={() => setVer(f)} aria-label="PDF adjunto"><span style={{ display: 'grid', justifyItems: 'center' }}><FileText />PDF</span></button>
           : <button type="button" key={f.id} onClick={() => setVer(f)}><img src={f.data} alt="Foto adjunta" loading="lazy" /></button>))}
-        {!soloVer && <label>{subiendo ? <span className="chica">Subiendo…</span> : pdf ? <Paperclip aria-hidden /> : <Camera aria-hidden />}<input className="oculto" type="file" accept={pdf ? 'image/*,application/pdf' : 'image/*'} multiple disabled={subiendo} onChange={e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) subir(l); }} aria-label={`Agregar: ${titulo}`} /></label>}
+        {!soloVer && <label>{subiendo ? <span className="chica">Subiendo…</span> : pdf ? <Paperclip aria-hidden /> : <Camera aria-hidden />}<input id={`archivo-${id}`} className="oculto" type="file" accept={pdf ? 'image/*,application/pdf' : 'image/*'} multiple disabled={subiendo} onChange={e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) subir(l); }} aria-label={`Agregar: ${titulo}`} /></label>}
       </div>
       {pegar && navigator.clipboard?.read && <button type="button" className="btn" style={{ marginTop: 12 }} disabled={subiendo} onClick={pegarImagen}><ClipboardPaste />Pegar imagen copiada</button>}
       <Hoja abierta={!!ver} cerrar={() => setVer(null)} titulo="Adjunto" ancha>

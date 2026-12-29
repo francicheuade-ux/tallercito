@@ -28,7 +28,7 @@ function Cuerpo({ cerrar }) {
   const abrir = ruta => { cerrar(); ir(...ruta); };
   return (
     <form className="busqueda" onSubmit={e => { e.preventDefault(); if (grupos[0]) abrir(grupos[0][2](grupos[0][1][0]).ruta); }}>
-      <Buscador valor={q} cambiar={setQ} placeholder="Patente, cliente, orden o repuesto" />
+      <Buscador valor={q} cambiar={setQ} placeholder="Patente, cliente, orden o repuesto" foco />
       {q.trim() && !grupos.length && <Vacio titulo="Nada coincide con la búsqueda" />}
       {grupos.map(([nombre, lista, ver]) => (
         <section key={nombre}>

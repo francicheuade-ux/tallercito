@@ -139,7 +139,7 @@ function Diagrama({ d, abrir, cerrar }) {
   };
   return (
     <form className="formulario" onSubmit={enviar}>
-      <Campo etiqueta="Qué es">{campo('titulo', { required: true, pattern: '.*\\S.*', placeholder: 'Fusiblera del motor', autoFocus: true })}</Campo>
+      <Campo etiqueta="Qué es">{campo('titulo', { required: true, pattern: '.*\\S.*', placeholder: 'Fusiblera del motor', 'data-foco': true })}</Campo>
       <div className="trio"><Campo etiqueta="Marca">{campo('marca', { list: 'marcas' })}</Campo><Campo etiqueta="Modelo">{campo('modelo', { list: 'modelos' })}</Campo><Campo etiqueta="Años">{campo('anios', { placeholder: '2016-22' })}</Campo></div>
       <datalist id="marcas">{unicos('make').map(x => <option key={x} value={x} />)}</datalist><datalist id="modelos">{unicos('model').map(x => <option key={x} value={x} />)}</datalist>
       <div className="opciones" role="group" aria-label="Sistema">{SISTEMAS.map(s => <button type="button" key={s} aria-pressed={f.sistema === s} onClick={() => setF({ ...f, sistema: s })}>{s}</button>)}</div>

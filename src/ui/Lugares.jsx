@@ -34,7 +34,7 @@ function Form({ imprimir }) {
   };
   return (
     <form className="formulario" onSubmit={enviar}>
-      <Campo etiqueta="¿Cómo le dicen?"><input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Mueble amarillo" required pattern=".*\S.*" maxLength={50} autoComplete="off" autoFocus /></Campo>
+      <Campo etiqueta="¿Cómo le dicen?"><input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Mueble amarillo" required pattern=".*\S.*" maxLength={50} autoComplete="off" data-foco /></Campo>
       <Campo etiqueta="¿Cuántos estantes o cajones tiene?" ayuda={n > TOPE_ESTANTES ? `Se cargan hasta ${TOPE_ESTANTES} por vez.` : nombres.length > 1 ? `Se crean desde «${nombres[0]}» hasta «${nombres.at(-1)}».` : 'Si es uno solo, dejalo vacío.'}><input inputMode="numeric" value={cuantos} onChange={e => setCuantos(e.target.value.replace(/\D/g, ''))} autoComplete="off" /></Campo>
       <button className="btn primario">{nombres.length > 1 ? `Crear ${nombres.length} y ver las etiquetas` : 'Crear y ver la etiqueta'}</button>
     </form>

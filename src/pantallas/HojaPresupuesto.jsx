@@ -104,7 +104,7 @@ function Editor({ b, m }) {
       <Hoja abierta={!compu && abierto === 'opciones'} cerrar={() => setAbierto(x => (x === 'opciones' ? '' : x))} titulo="Opciones de la hoja">{opciones}</Hoja>
       <Hoja abierta={!!texto} cerrar={() => setTexto(null)} titulo={texto ? { titulo: 'Título', libre: 'Detalle' }[texto.k] || nombreDe(texto.k) : ''}>
         {texto && <form className="formulario" onSubmit={e => { e.preventDefault(); escribir(texto.k, texto.t); setTexto(null); }}>
-          <Campo etiqueta="Texto" ayuda={m ? 'Lo que está entre llaves se completa solo.' : ''}><textarea autoFocus rows={6} value={texto.t} onChange={e => setTexto({ ...texto, t: e.target.value })} /></Campo>
+          <Campo etiqueta="Texto" ayuda={m ? 'Lo que está entre llaves se completa solo.' : ''}><textarea data-foco rows={6} value={texto.t} onChange={e => setTexto({ ...texto, t: e.target.value })} /></Campo>
           {m && texto.k !== 'desc' && <div className="opciones" role="group" aria-label="Sumar un dato">{Object.entries(DATOS).map(([k, t]) => <button type="button" key={k} onClick={() => setTexto({ ...texto, t: `${texto.t}${!texto.t || /\s$/.test(texto.t) ? '' : ' '}{${k}}` })}>{t}</button>)}</div>}
           <button className="btn primario">Listo</button>
         </form>}

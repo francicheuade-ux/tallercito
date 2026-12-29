@@ -69,7 +69,7 @@ export async function aplicar(ops, contador) {
   if (contador) { num = (e.config[contador] || 0) + 1; ops = ops(num); cambios.config = { ...e.config, [contador]: num }; }
   ops.forEach(o => {
     const ruta = o.set || o.update || o.borrar;
-    if (ruta === 'config') { cambios.config = resolver(cambios.config || e.config, o.datos); return; }
+    if (ruta === 'config') { const c = cambios.config || e.config; cambios.config = resolver(c, o.datos.lugares ? { ...o.datos, lugares: { ...c.lugares, ...o.datos.lugares } } : o.datos); return; }
     const [t, id] = ruta.split('/');
     const lista = cambios[t] || e[t] || [];
     const viejo = lista.find(x => x.id === id);

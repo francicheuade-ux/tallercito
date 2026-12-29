@@ -1,5 +1,5 @@
 export const avisar = (texto, tipo = 'ok') => window.dispatchEvent(new CustomEvent('tallercito:aviso', { detail: { texto, tipo } }));
-// contexto: { trabajoId } | { alPatente } | { alCodigo }
+// contexto: { trabajoId } | { alPatente } | { alCodigo } | { alLugar } | { lugar }
 export const escanear = contexto => window.dispatchEvent(new CustomEvent('tallercito:escanear', { detail: contexto || null }));
 
 // Corre una acción y avisa el resultado. Devuelve false si falló.

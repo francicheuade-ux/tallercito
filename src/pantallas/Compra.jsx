@@ -5,6 +5,7 @@ import { crearCompra, pagarCompra, borrarCompra } from '../nucleo/acciones';
 import { lista, medioInicial } from '../nucleo/config';
 import { COMPROBANTES, fechaLarga, hoyISO, ivaDe, num, plata, totalItems, itemsLimpios } from '../nucleo/reglas';
 import { Cabecera, Campo, Plata, Boton, Confirmar, Vacio, Estado, Hoja } from '../ui/piezas';
+import { guardarLlegada, leerLlegada } from '../nucleo/llegada';
 import EditorItems from '../ui/EditorItems';
 import { hacer, avisar } from '../ui/avisos';
 import HojaEtiquetas from '../ui/HojaEtiquetas';
@@ -41,7 +42,7 @@ export default function Compra({ id }) {
 function Nueva() {
   const suppliers = useDato('suppliers'), inventory = useDato('inventory');
   const [f, setF] = useState({ proveedor: '', fecha: hoyISO(), comprobante: 'Factura A', numero: '', medio: medioInicial('Transferencia'), pagada: true });
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(leerLlegada); // lo que ya se escaneó en «Llegó mercadería»
   const [total, setTotal] = useState(null); // null: se calcula solo
   const [iva, setIva] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -57,11 +58,11 @@ function Nueva() {
     if (totalFinal <= 0) { avisar('Poné cuánto costó', 'error'); return; }
     setOcupado(true);
     const id = await hacer(() => crearCompra({ ...f, proveedor: f.proveedor.trim(), items: itemsLimpios(items), total: totalFinal, iva: ivaFinal }), 'Compra guardada y stock actualizado');
-    if (id) reemplazar('compra', id); else setOcupado(false);
+    if (id) { guardarLlegada([]); reemplazar('compra', id); } else setOcupado(false);
   };
   return (
     <form className="angosta" onSubmit={enviar}>
-      <Cabecera titulo="Compra de repuestos" atras={['compras']} />
+      <Cabecera titulo="Factura de compra" atras={['compras']} />
       <div className="pila">
         <section className="panel formulario">
           <Campo etiqueta="Proveedor"><input value={f.proveedor} onChange={pon('proveedor')} required pattern=".*\S.*" list="proveedores" autoComplete="off" /></Campo>

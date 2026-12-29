@@ -43,7 +43,7 @@ export const partir = hash => {
 };
 
 // En la compu el detalle se abre al lado de la última lista vista.
-export const LISTA_DE = { orden: 'taller', presupuesto: 'presupuestos', cliente: 'clientes', producto: 'stock', compra: 'compras' };
+export const LISTA_DE = { orden: 'taller', presupuesto: 'presupuestos', cliente: 'clientes', producto: 'stock', lugar: 'stock', compra: 'compras' };
 let fondo = '';
 const anotar = () => {
   const { pantalla } = partir(location.hash);

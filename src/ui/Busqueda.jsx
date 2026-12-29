@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { User, Package, Wrench, FileText, Car, Stethoscope } from 'lucide-react';
+import { User, Package, Wrench, FileText, Car, Stethoscope, Warehouse } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { buscar, descripcionVehiculo, numeroOrden, plata, totalDe, aFecha, fechaCorta, estadoDe } from '../nucleo/reglas';
 import { Hoja, Buscador, Patente, Vacio } from './piezas';
 import { ir } from './ruta';
+import { cuantosTxt, lugaresDe } from '../nucleo/lugares';
 import { explicar, leerCodigo } from '../nucleo/diagnostico';
 
 export default function Busqueda({ cerrar }) {
@@ -12,7 +13,7 @@ export default function Busqueda({ cerrar }) {
 
 function Cuerpo({ cerrar }) {
   const [q, setQ] = useState('');
-  const repairs = useDato('repairs'), clients = useDato('clients'), vehicles = useDato('vehicles'), inventory = useDato('inventory'), budgets = useDato('budgets');
+  const repairs = useDato('repairs'), clients = useDato('clients'), vehicles = useDato('vehicles'), inventory = useDato('inventory'), budgets = useDato('budgets'), config = useDato('config');
   const recientes = l => [...l].sort((a, b) => aFecha(b.date || b.createdAt) - aFecha(a.date || a.createdAt));
   const falla = leerCodigo(q);
   const grupos = !q.trim() ? [] : [
@@ -22,6 +23,7 @@ function Cuerpo({ cerrar }) {
     ['Vehículos', vehicles.filter(v => buscar(q, v.plate, descripcionVehiculo(v), v.interno)), v => ({ ico: Car, t: descripcionVehiculo(v), d: v.clientName, fin: <Patente p={v.plate} />, ruta: v.clientId ? ['cliente', v.clientId] : ['clientes'] })],
     ['Presupuestos', recientes(budgets.filter(b => buscar(q, b.plate, b.vehicle, b.clientName, b.budgetNumber, b.oc?.numero))), b => ({ ico: FileText, t: b.vehicle || 'Presupuesto', d: b.clientName, fin: plata(totalDe(b)), ruta: ['presupuesto', b.id] })],
     ['Repuestos', inventory.filter(p => buscar(q, p.name, p.sku, p.barcode, p.location, p.supplier)), p => ({ ico: Package, t: p.name, d: `Quedan ${p.quantity || 0}${p.location ? `, en ${p.location}` : ''}`, fin: p.salePrice ? plata(p.salePrice) : '', ruta: ['producto', p.id] })],
+    ['Muebles y estantes', lugaresDe(inventory, config).filter(l => buscar(q, l.nombre)), l => ({ ico: Warehouse, t: l.nombre, d: cuantosTxt(l.items.length), ruta: ['lugar', l.nombre] })],
   ].filter(g => g[1].length);
   const abrir = ruta => { cerrar(); ir(...ruta); };
   return (
@@ -32,7 +34,7 @@ function Cuerpo({ cerrar }) {
         <section key={nombre}>
           <h3 className="grupo-titulo">{nombre}</h3>
           <div className="lista">{lista.slice(0, 5).map(x => { const f = ver(x), I = f.ico; return (
-            <button type="button" className="fila" key={x.id} onClick={() => abrir(f.ruta)}><span className="ico"><I /></span><span className="medio"><span className="t">{f.t}</span>{f.d && <span className="d">{f.d}</span>}</span>{f.fin && <span className="fin">{f.fin}</span>}</button>); })}</div>
+            <button type="button" className="fila" key={x.id || x.nombre} onClick={() => abrir(f.ruta)}><span className="ico"><I /></span><span className="medio"><span className="t">{f.t}</span>{f.d && <span className="d">{f.d}</span>}</span>{f.fin && <span className="fin">{f.fin}</span>}</button>); })}</div>
         </section>
       ))}
     </form>

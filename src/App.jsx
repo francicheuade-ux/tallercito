@@ -26,6 +26,8 @@ const cargas = {
   stock: () => import('./pantallas/Stock'),
   precios: () => import('./pantallas/Precios'),
   producto: () => import('./pantallas/Producto'),
+  llegada: () => import('./pantallas/Llegada'),
+  lugar: () => import('./pantallas/Lugar'),
   compras: () => import('./pantallas/Compras'),
   compra: () => import('./pantallas/Compra'),
   plata: () => import('./pantallas/Plata'),
@@ -74,7 +76,7 @@ function Marco() {
   const [contexto, setContexto] = useState(null);
   const { compu, alLado } = ruta;
   const detras = partir(ruta.detras);
-  const seccion = ruta.pantalla === 'precios' ? 'stock' : alLado ? (detras.pantalla === 'precios' ? 'stock' : detras.pantalla) : LISTA_DE[ruta.pantalla] || ruta.pantalla;
+  const seccion = ['precios', 'llegada'].includes(ruta.pantalla) ? 'stock' : alLado ? (['precios', 'llegada'].includes(detras.pantalla) ? 'stock' : detras.pantalla) : LISTA_DE[ruta.pantalla] || ruta.pantalla;
   const marca = id => (seccion === id ? 'page' : undefined);
   const cerrar = () => setHoja(null);
   const elegir = (...r) => { cerrar(); ir(...r); };
@@ -151,7 +153,7 @@ function Marco() {
           <Opcion icono={CalendarDays} t="Turno" d="Anotalo en la agenda" onClick={() => elegir('agenda', 'nuevo')} />
           <Opcion icono={FileText} t="Presupuesto" d="Para la municipalidad o un particular" onClick={() => elegir('presupuesto', 'nuevo')} />
           <Opcion icono={Wallet} t="Gasto" d="Alquiler, luz, herramientas" onClick={() => elegir('plata', 'gasto')} />
-          <Opcion icono={Truck} t="Compra de repuestos" d="Suma al stock y actualiza costos" onClick={() => elegir('compra', 'nueva')} />
+          <Opcion icono={Truck} t="Llegó mercadería" d="Escaneás, ponés cuántos y listo" onClick={() => elegir('llegada')} />
           <Opcion icono={Users} t="Cliente" onClick={() => elegir('cliente', 'nuevo')} />
           <Opcion icono={Package} t="Repuesto" onClick={() => elegir('producto', 'nuevo')} />
         </div>
@@ -190,7 +192,9 @@ function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
     case 'modelo': return esAdmin(sesion) ? <P.hojaPresupuesto key={clave} modelo={id} desde={extra} /> : <Hoy nuevo={nuevo} />;
     case 'clientes': return <P.clientes />;
     case 'cliente': return <P.cliente key={id} id={id} />;
-    case 'stock': return <P.stock />;
+    case 'stock': return <P.stock key={id} vista={id} />;
+    case 'llegada': return <P.llegada />;
+    case 'lugar': return <P.lugar key={id} nombre={id} />;
     case 'precios': return <P.precios />;
     case 'producto': return <P.producto key={id} id={id} />;
     case 'compras': return <P.compras />;

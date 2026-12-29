@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Printer, Share } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { asegurarEtiquetas } from '../nucleo/acciones';
+import { asegurarEtiquetas, asegurarLugares } from '../nucleo/acciones';
+import { lugaresDe, mismoLugar } from '../nucleo/lugares';
 import { FORMATOS, prepararQR, verEtiqueta, imprimirEtiquetas } from '../nucleo/etiquetas';
 import { pedirImpresion, reintentar, useEquipo } from '../nucleo/equipo';
 import { compartir, dibujar, itemDe, TOPE_COMPARTIR } from '../nucleo/rollo';
 import { Hoja, Campo, Contador, Boton } from './piezas';
 import { avisar } from './avisos';
 
-// pedido: [{ id, n }] repuestos y cuántas etiquetas de cada uno.
+// pedido: [{ id, n }] repuestos y cuántas etiquetas de cada uno, o [{ lugar, n }] para muebles y estantes.
 export default function HojaEtiquetas({ pedido, cerrar }) {
   return <Hoja abierta={!!pedido} cerrar={cerrar} titulo="Imprimir etiquetas">{pedido && <Armar pedido={pedido} />}</Hoja>;
 }
@@ -16,19 +17,20 @@ export default function HojaEtiquetas({ pedido, cerrar }) {
 const guardado = () => { try { return localStorage.getItem('tm_etiqueta'); } catch { return null; } };
 
 function Armar({ pedido }) {
-  const inventory = useDato('inventory');
-  const [cant, setCant] = useState(() => Object.fromEntries(pedido.map(x => [x.id, x.n])));
+  const inventory = useDato('inventory'), config = useDato('config'), deLugares = !!pedido[0]?.lugar;
+  const [cant, setCant] = useState(() => Object.fromEntries(pedido.map(x => [x.id || x.lugar, x.n])));
   const [formato, setFormato] = useState(() => (FORMATOS.find(f => f.id === guardado()) || FORMATOS[0]).id);
   const [usadas, setUsadas] = useState('');
   const [listos, setListos] = useState('');
   const f = FORMATOS.find(x => x.id === formato);
-  const lista = pedido.map(x => inventory.find(p => p.id === x.id)).filter(Boolean);
+  const hay = deLugares ? lugaresDe(inventory, config) : [];
+  const lista = pedido.map(x => (x.lugar ? { id: x.lugar, name: x.lugar, esLugar: true, etiqueta: hay.find(l => mismoLugar(l.nombre, x.lugar))?.codigo } : inventory.find(p => p.id === x.id))).filter(Boolean);
   const codigos = lista.every(p => p.etiqueta) ? lista.map(p => p.etiqueta).join(' ') : '';
   const total = lista.reduce((s, p) => s + cant[p.id], 0);
   const lugar = f.col && !f.cortar ? Math.min(f.col * f.fil - 1, Math.max(0, parseInt(usadas, 10) || 0)) : 0;
 
   // Los que todavía no tienen código propio lo reciben acá.
-  useEffect(() => { asegurarEtiquetas(pedido.map(x => x.id)).catch(e => { console.error(e); avisar('No se pudieron crear los códigos. Revisá la conexión.', 'error'); }); }, [pedido]);
+  useEffect(() => { (pedido[0]?.lugar ? asegurarLugares(pedido.map(x => x.lugar)) : asegurarEtiquetas(pedido.map(x => x.id))).catch(e => { console.error(e); avisar('No se pudieron crear los códigos. Revisá la conexión.', 'error'); }); }, [pedido]);
   useEffect(() => {
     if (!codigos) return;
     let vivo = true;
@@ -50,7 +52,7 @@ function Armar({ pedido }) {
       {portatil ? <MuestraPortatil p={listo ? muestra : null} /> : <div className="et-muestra" style={{ height: `calc(${f.alto}mm + 24px)` }}>{listo && <iframe title="Muestra de la etiqueta" srcDoc={verEtiqueta(muestra, f)} style={{ width: `${f.ancho}mm`, height: `${f.alto}mm` }} />}</div>}
       <Campo etiqueta="Papel" ayuda={f.detalle}><select value={formato} onChange={e => elegir(e.target.value)}>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.titulo}</option>)}</select></Campo>
       {f.col && !f.cortar && <Campo etiqueta="Lugares ya usados de la plancha" ayuda="Si ya despegaste algunas, se empieza después de esas."><input inputMode="numeric" value={usadas} onChange={e => setUsadas(e.target.value)} placeholder="0" /></Campo>}
-      {lista.length > 1 && <div className="opciones"><button type="button" onClick={() => todas(() => 1)}>Una por repuesto</button><button type="button" onClick={() => todas(p => Math.max(0, Math.round(Number(p.quantity) || 0)))}>Una por unidad</button><button type="button" onClick={() => todas(() => 0)}>Ninguna</button></div>}
+      {lista.length > 1 && <div className="opciones"><button type="button" onClick={() => todas(() => 1)}>{deLugares ? 'Una por lugar' : 'Una por repuesto'}</button>{!deLugares && <button type="button" onClick={() => todas(p => Math.max(0, Math.round(Number(p.quantity) || 0)))}>Una por unidad</button>}<button type="button" onClick={() => todas(() => 0)}>Ninguna</button></div>}
       <div className="lista et-lista">{lista.map(p => <div className="fila" key={p.id}><span className="medio"><span className="t">{p.name}</span><span className="d">{[p.etiqueta, p.location].filter(Boolean).join(', ')}</span></span><Contador valor={cant[p.id]} cambiar={n => setCant({ ...cant, [p.id]: n })} etiqueta={`etiquetas de ${p.name}`} /></div>)}</div>
       {portatil ? <SalidaPortatil items={listo ? lista.filter(p => cant[p.id] > 0).map(p => itemDe(p, cant[p.id])) : []} total={total} /> : <>
       <button type="button" className="btn primario" disabled={!listo || !total} onClick={imprimir}><Printer />{total === 1 ? 'Imprimir 1 etiqueta' : `Imprimir ${total} etiquetas`}</button>

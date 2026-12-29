@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck } from 'lucide-react';
+import { X, Zap, ZapOff, Keyboard, SwitchCamera, PackagePlus, ClipboardCheck, Warehouse } from 'lucide-react';
 import { useDato, leer } from '../nucleo/almacen';
-import { guardarProducto, ajustarVarios, actualizarOrden } from '../nucleo/acciones';
+import { lugarDeCodigo, lugaresDe, esCodigoLugar, nombreLugar } from '../nucleo/lugares';
+import { guardarProducto, ajustarVarios, actualizarOrden, moverALugar } from '../nucleo/acciones';
 import { prenderCamara } from '../nucleo/camara';
 import { prepararCodigos, leerCodigo, prepararPatentes, soltarLectores, leerPatente, leerFoto, parecidas } from '../nucleo/lectores';
 import { formatearPatente, normalizarPatente, plata, num, aFecha, codigoDe, esPagina } from '../nucleo/reglas';
@@ -28,8 +29,9 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const pareceP = t => /^([A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3}|[A-Z]\d{3}[A-Z]{3})$/.test(normalizarPatente(t));
 
 // contexto: { trabajoId } carga a esa orden; { alCodigo } o { alPatente } devuelven una sola lectura.
+// { alLugar } devuelve el nombre de un estante; { lugar } guarda en ese estante todo lo que se escanee.
 export default function Escaner({ cerrar, contexto }) {
-  const repairs = useDato('repairs'), vehicles = useDato('vehicles');
+  const repairs = useDato('repairs'), vehicles = useDato('vehicles'), inventory = useDato('inventory'), config = useDato('config');
   const dialogo = useRef(null);
   const video = useRef(null);
   const cam = useRef(null);
@@ -46,7 +48,7 @@ export default function Escaner({ cerrar, contexto }) {
   const [lista, setLista] = useState(false);
   const [escribir, setEscribir] = useState(false);
   const [manual, setManual] = useState('');
-  const [destino, setDestino] = useState('');
+  const [destino, setDestino] = useState(''), [lugar, setLugar] = useState(contexto?.lugar || '');
   const [guardando, setGuardando] = useState(false);
   const [placa, setPlaca] = useState('');
   const [sugeridas, setSugeridas] = useState([]);
@@ -57,7 +59,7 @@ export default function Escaner({ cerrar, contexto }) {
 
   // Reconoce solo qué hay adelante. Si ya hay repuestos leídos, deja de buscar patentes.
   const buscaCodigo = !contexto?.alPatente;
-  const buscaPatente = !contexto?.alCodigo && !contexto?.trabajoId && !leidos.length;
+  const buscaPatente = !contexto?.alCodigo && !contexto?.trabajoId && !contexto?.alLugar && !contexto?.lugar && !leidos.length;
   const activo = paso === 'escanear' && !placa && !mirando && camara.estado === 'ok';
 
   const abiertos = useMemo(() => repairs.filter(r => r.status !== 'entregado')
@@ -118,6 +120,20 @@ export default function Escaner({ cerrar, contexto }) {
     setUltimo(() => ({ clave: Date.now(), codigo: limpio, nombre: prod?.name || 'Código nuevo', nuevo: !prod, dato: prod ? [prod.location && `En ${prod.location}`, `quedan ${prod.quantity ?? 0}`, (prod.salePrice || prod.cost) ? plata(prod.salePrice || prod.cost) : ''].filter(Boolean).join(', ') : '' }));
   }, [contexto, cerrar]);
 
+  // El QR de un mueble o estante: solo, muestra lo que hay; con repuestos ya leídos, los guarda ahí.
+  const hayLeidos = leidos.length > 0;
+  const recibir = useCallback(codigo => {
+    const propio = esCodigoLugar(codigo), nombre = propio && lugarDeCodigo(leer().config, codigo);
+    if (!propio) { if (contexto?.alLugar) avisar('Ese no es el código de un estante', 'error'); else sumar(codigo); return; }
+    if (!nombre) { avisar('Ese estante ya no existe', 'error'); return; }
+    if (contexto?.alCodigo || contexto?.trabajoId) { avisar(`Ese es el código de ${nombre}. Escaneá el repuesto.`, 'error'); return; }
+    pitar();
+    if (contexto?.alLugar) { cerrar(); contexto.alLugar(nombre); return; }
+    if (hayLeidos) { setLugar(nombre); setDestino('lugar'); setPaso('destino'); return; }
+    if (contexto?.lugar) { setLugar(nombre); avisar(`Ahora guardás en ${nombre}`); return; }
+    cerrar(); ir('lugar', nombre);
+  }, [contexto, cerrar, sumar, hayLeidos]);
+
   const encontrar = useCallback(p => { pitar(); setSugeridas([]); setPlaca(normalizarPatente(p)); }, []);
 
   // ── Códigos de barras: varias lecturas por segundo ──
@@ -136,14 +152,14 @@ export default function Escaner({ cerrar, contexto }) {
             if (r.puntos) setMarca({ puntos: r.puntos, ok: !r.debil || p.texto === clave || p.debil === r.texto, t: ahora });
             if (clave === p.texto && ahora - p.t < 1500) p.t = ahora; // el mismo repuesto sigue frente a la cámara
             else if (r.debil && p.debil !== r.texto) p.debil = r.texto;
-            else { previo.current = { texto: clave, t: ahora, debil: '' }; setDificil(false); sumar(r.texto); }
+            else { previo.current = { texto: clave, t: ahora, debil: '' }; setDificil(false); recibir(r.texto); }
           }
         } catch { /* cuadro sin código */ }
         await espera(Math.max(10, 60 - (performance.now() - t0)));
       }
     })();
     return () => { vivo = false; };
-  }, [activo, buscaCodigo, sumar]);
+  }, [activo, buscaCodigo, recibir]);
 
   // ── Patentes ──
   useEffect(() => {
@@ -189,7 +205,7 @@ export default function Escaner({ cerrar, contexto }) {
     try {
       if (archivo === 'camara') archivo = await cam.current.foto();
       const r = await leerFoto(archivo, { codigo: buscaCodigo, patente: buscaPatente });
-      if (r?.codigo) sumar(r.codigo);
+      if (r?.codigo) recibir(r.codigo);
       else if (r?.segura || (r && conocidas.includes(r.patente))) encontrar(r.patente);
       else if (r) setSugeridas([...new Set([...parecidas(r.patente, conocidas), r.patente])].slice(0, 3));
       else avisar('No se llega a leer. Probá más derecho y con luz, o escribilo.', 'error');
@@ -204,7 +220,7 @@ export default function Escaner({ cerrar, contexto }) {
     if (contexto?.alPatente || (buscaPatente && pareceP(t))) {
       if (normalizarPatente(t).length < 6) { avisar('Faltan letras o números en la patente', 'error'); return; }
       encontrar(t);
-    } else sumar(t);
+    } else recibir(t);
     setManual('');
   };
 
@@ -218,13 +234,15 @@ export default function Escaner({ cerrar, contexto }) {
 
   // ── Guardar ──
   // Al abrir desde un trabajo, ese auto ya viene elegido.
-  const destinoActual = destino || (contexto?.trabajoId ? `t:${contexto.trabajoId}` : '');
+  const destinoActual = destino || (contexto?.trabajoId ? `t:${contexto.trabajoId}` : contexto?.lugar ? 'lugar' : '');
+  const aLugar = destinoActual === 'lugar', soloLugar = !!contexto?.lugar;
+  const lugares = useMemo(() => lugaresDe(inventory, config), [inventory, config]);
   const trabajoDestino = destinoActual.startsWith('t:') ? repairs.find(r => r.id === destinoActual.slice(2)) : null;
   const nuevos = leidos.filter(l => !l.prod);
   const total = leidos.reduce((s, l) => s + l.qty, 0);
 
   const confirmar = async () => {
-    if (!destinoActual) return;
+    if (!destinoActual || (aLugar && !lugar)) return;
     if (nuevos.some(l => !l.nombre.trim())) {
       setLeidos(ls => ls.map(l => (!l.prod && !l.nombre.trim() ? { ...l, falta: true } : l)));
       return;
@@ -238,8 +256,13 @@ export default function Escaner({ cerrar, contexto }) {
         const prod = l.prod || codigoDe(leer().inventory, l.codigo);
         if (prod) { items.push({ id: prod.id, name: prod.name, qty: l.qty, cost: prod.salePrice || prod.cost || 0 }); continue; }
         const name = l.nombre.trim(), cost = num(l.precio);
-        const id = await guardarProducto({ name, barcode: l.codigo, sku: l.codigo, location: '', categoryId: '', supplier: '', salePrice: cost, cost: 0, minStock: 1, quantity: l.qty });
+        const id = await guardarProducto({ name, barcode: l.codigo, sku: l.codigo, location: aLugar ? nombreLugar(lugar, lugares) : '', categoryId: '', supplier: '', salePrice: cost, cost: 0, minStock: 1, quantity: l.qty });
         items.push({ id, name, qty: l.qty, cost, nuevo: true });
+      }
+      if (aLugar) {
+        const viejos = items.filter(x => !x.nuevo).map(x => x.id);
+        if (viejos.length) await moverALugar(viejos, nombreLugar(lugar, lugares));
+        return;
       }
       if (contar) {
         const cambios = items.filter(x => !x.nuevo).map(x => ({ id: x.id, delta: x.qty - (Number(leer().inventory.find(p => p.id === x.id)?.quantity) || 0) })).filter(x => x.delta);
@@ -258,13 +281,14 @@ export default function Escaner({ cerrar, contexto }) {
         else partes.push({ id, name, qty, cost });
       });
       await actualizarOrden(trabajoDestino.id, { partsUsed: partes });
-    }, contar ? 'Stock corregido con lo que contaste' : entrada ? `Sumaste ${unidadesTxt(total)} al stock` : `Cargaste ${unidadesTxt(total)} a ${formatearPatente(trabajoDestino?.plate) || 'la orden'}`);
+    }, aLugar ? `Guardado en ${lugar}` : contar ? 'Stock corregido con lo que contaste' : entrada ? `Sumaste ${unidadesTxt(total)} al stock` : `Cargaste ${unidadesTxt(total)} a ${formatearPatente(trabajoDestino?.plate) || 'la orden'}`);
     if (!ok) { setGuardando(false); return; }
     cerrar();
-    if (!entrada && !contar) ir('orden', trabajoDestino.id);
+    if (aLugar) ir('lugar', lugar);
+    else if (!entrada && !contar) ir('orden', trabajoDestino.id);
   };
 
-  const textoBoton = destinoActual === 'contar' ? 'Dejar estas cantidades' : destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
+  const textoBoton = aLugar ? (lugar ? `Guardar en ${lugar}` : 'Elegí el lugar') : destinoActual === 'contar' ? 'Dejar estas cantidades' : destinoActual === 'entrada' ? `Sumar ${unidadesTxt(total)} al stock`
     : trabajoDestino ? `Cargar a ${formatearPatente(trabajoDestino.plate) || trabajoDestino.orderNumber}` : 'Elegí dónde van';
 
   const ayuda = camara.estado === 'permiso' ? 'La cámara está bloqueada. Dale permiso en los ajustes del navegador, o sacá una foto con el botón.'
@@ -273,7 +297,7 @@ export default function Escaner({ cerrar, contexto }) {
         : mirando ? 'Leyendo…'
           : pagina ? 'Ese QR lleva a la página del fabricante. Apuntá al código de barras.'
           : dificil && !ultimo ? `¿No lo toma? Alejá un poco el teléfono${camara.linterna ? ', prendé la linterna' : ''} o tocá el botón redondo.`
-            : contexto?.alPatente ? 'Apuntá a la patente' : buscaPatente ? 'Apuntá a un código o a una patente' : 'Apuntá al código de barras';
+            : contexto?.alPatente ? 'Apuntá a la patente' : contexto?.alLugar ? 'Apuntá a la etiqueta del estante' : soloLugar ? 'Escaneá uno por uno los repuestos que van acá' : buscaPatente ? 'Apuntá a un código o a una patente' : 'Apuntá al código de barras';
   const conCamara = !['permiso', 'error'].includes(camara.estado);
 
   return (
@@ -282,7 +306,7 @@ export default function Escaner({ cerrar, contexto }) {
 
       <div className="cam-arriba">
         <button className="cam-redondo" onClick={cerrar} aria-label="Cerrar escáner"><X /></button>
-        <span className="cam-titulo">{contexto?.alPatente ? 'Patente' : 'Escanear'}</span>
+        <span className="cam-titulo">{contexto?.alPatente ? 'Patente' : soloLugar ? `Guardar en ${lugar}` : 'Escanear'}</span>
         <div className="cam-herr">
           {camara.zoom && <button className="cam-redondo texto" onClick={cambiarZoom} aria-label="Cambiar acercamiento">{zoom === 1 ? '1×' : zoom === 3 ? '3×' : '2×'}</button>}
           {camara.otras && <button className="cam-redondo" onClick={cambiarLente} aria-label="Probar otra cámara"><SwitchCamera /></button>}
@@ -346,8 +370,8 @@ export default function Escaner({ cerrar, contexto }) {
 
       {paso === 'destino' && (
         <div className="cam-hoja">
-          <h2>¿Qué hacés con {total === 1 ? 'este repuesto' : `estos ${total} repuestos`}?</h2>
-          <div className="cam-opciones" role="radiogroup" aria-label="Destino">
+          <h2>{soloLugar ? 'Guardar acá' : '¿Qué hacés con'} {total === 1 ? 'este repuesto' : `estos ${total} repuestos`}{!soloLugar && '?'}</h2>
+          {!soloLugar && <div className="cam-opciones" role="radiogroup" aria-label="Destino">
             {abiertos.length > 0 && <p className="cam-sub">Cargar a un auto del taller</p>}
             {abiertos.map(r => (
               <button key={r.id} role="radio" aria-checked={destinoActual === `t:${r.id}`} className="cam-opcion" onClick={() => setDestino(`t:${r.id}`)}>
@@ -367,7 +391,14 @@ export default function Escaner({ cerrar, contexto }) {
               <span className="cuerpo"><span className="titulo">Estoy contando el stock</span><span className="detalle">Corrige la cantidad de lo que escaneaste</span></span>
               <span className="radio" />
             </button>
-          </div>
+            <button role="radio" aria-checked={aLugar} className="cam-opcion" onClick={() => setDestino('lugar')}>
+              <span className="cam-icono"><Warehouse /></span>
+              <span className="cuerpo"><span className="titulo">Guardarlos en un estante</span><span className="detalle">Anota dónde están, sin tocar la cantidad</span></span>
+              <span className="radio" />
+            </button>
+          </div>}
+          {aLugar && !soloLugar && <Campo etiqueta="¿En cuál?" ayuda="También podés seguir escaneando y leer la etiqueta del estante."><input value={lugar} onChange={e => setLugar(e.target.value)} list="cam-lugares" placeholder="Estante 3" autoComplete="off" /></Campo>}
+          <datalist id="cam-lugares">{lugares.map(l => <option key={l.nombre} value={l.nombre} />)}</datalist>
           {destinoActual === 'contar' && leidos.some(l => l.prod) && <div className="cam-lista">{leidos.filter(l => l.prod).map(l => <div className="cam-item" key={l.codigo}><span className="cuerpo"><span className="titulo">{l.prod.name}</span><span className="detalle">{l.qty === (Number(l.prod.quantity) || 0) ? `Hay ${l.qty}, coincide` : `Decía ${l.prod.quantity || 0}, contaste ${l.qty}`}</span></span><Contador valor={l.qty} cambiar={q => cambiarQty(l.codigo, Math.max(1, q))} min={1} etiqueta={l.prod.name} /></div>)}</div>}
           {nuevos.length > 0 && destinoActual && (
             <div className="cam-nuevos">
@@ -382,7 +413,7 @@ export default function Escaner({ cerrar, contexto }) {
           )}
           <div className="cam-acciones">
             <button className="btn gris" onClick={() => setPaso('escanear')}>Seguir escaneando</button>
-            <button className="btn primario" disabled={!destinoActual || guardando} onClick={confirmar}>{guardando ? 'Guardando…' : textoBoton}</button>
+            <button className="btn primario" disabled={!destinoActual || (aLugar && !lugar.trim()) || guardando} onClick={confirmar}>{guardando ? 'Guardando…' : textoBoton}</button>
           </div>
           <button className="cam-descartar" onClick={cerrar}>Era para consultar, no guardar nada</button>
         </div>

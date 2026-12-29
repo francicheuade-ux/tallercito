@@ -3,7 +3,7 @@
 import { abajoDe, matrizDe, prepararQR } from './etiquetas';
 
 export const ANCHO = 384, ALTO = 176, CORTE = 20;
-export const itemDe = (p, n) => ({ etiqueta: p.etiqueta, nombre: (p.name || '').trim(), lugar: abajoDe(p), n });
+export const itemDe = (p, n) => ({ etiqueta: p.etiqueta, nombre: (p.name || '').trim(), lugar: abajoDe(p), n, ...(p.esLugar ? { grande: true } : {}) });
 
 function renglones(g, texto, ancho, tope) {
   const l = [''];
@@ -28,10 +28,13 @@ function una(g, it, y) {
   const { w, puntos } = matrizDe(it.etiqueta), k = Math.floor(152 / w), lado = w * k, x = lado + 22, ancho = ANCHO - x - 4;
   const arriba = y + Math.round((ALTO - lado) / 2);
   puntos.forEach(([a, b]) => g.fillRect(6 + a * k, arriba + b * k, k, k));
-  g.font = '700 27px Arial, Helvetica, sans-serif';
-  const nombre = renglones(g, it.nombre, ancho, it.lugar ? 3 : 4), alto = nombre.length * 30 + 28 + (it.lugar ? 27 : 0);
-  let t = y + Math.round((ALTO - alto) / 2) + 23;
-  nombre.forEach(r => { g.fillText(r, x, t); t += 30; });
+  // El nombre de un estante va más grande, para verlo de lejos.
+  const paso = it.grande ? 41 : 30;
+  g.font = `700 ${it.grande ? 38 : 27}px Arial, Helvetica, sans-serif`;
+  const nombre = renglones(g, it.nombre, ancho, it.lugar || it.grande ? 3 : 4), alto = nombre.length * paso + 28 + (it.lugar ? 27 : 0);
+  let t = y + Math.round((ALTO - alto) / 2) + (it.grande ? 32 : 23);
+  nombre.forEach(r => { g.fillText(r, x, t); t += paso; });
+  if (it.grande) t -= 7;
   g.font = '700 23px Arial, Helvetica, sans-serif';
   g.fillText(it.etiqueta, x, t + 1); t += 27;
   if (it.lugar) g.fillText(renglones(g, it.lugar, ancho, 1)[0], x, t + 1);

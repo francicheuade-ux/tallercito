@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Package, QrCode, MessageCircle, Copy, Percent } from 'lucide-react';
+import { Plus, Truck, Package, QrCode, MessageCircle, Copy, Percent } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
 import { bajo, buscar, num, plata, mensajeWhatsApp, telefonoWhatsApp } from '../nucleo/reglas';
 import { Cabecera, Buscador, Pestanas, Vacio } from '../ui/piezas';
@@ -10,29 +10,37 @@ import { HojaArmado, ListaArmados } from '../ui/Armados';
 import { cuantoPedir, mensajePedido } from '../nucleo/proceso';
 import { Contador } from '../ui/piezas';
 import HojaEtiquetas from '../ui/HojaEtiquetas';
-import { ir, useCompu } from '../ui/ruta';
+import { ListaLugares, NuevoLugar } from '../ui/Lugares';
+import { lugaresDe } from '../nucleo/lugares';
+import { ir, reemplazar, useCompu } from '../ui/ruta';
 
-export default function Stock() {
-  const inventory = useDato('inventory');
+export default function Stock({ vista: inicial }) {
+  const inventory = useDato('inventory'), config = useDato('config');
   const categories = useDato('categories');
   const [q, setQ] = useState('');
   const compu = useCompu();
-  const [vista, setVista] = useState('todos');
+  const [vista, setVista] = useState(inicial || 'todos');
   const [cat, setCat] = useState('');
   const [armado, setArmado] = useState(null);
   const [etiquetas, setEtiquetas] = useState(null);
+  const [creando, setCreando] = useState(false);
+  const enLugares = vista === 'lugares', lugares = lugaresDe(inventory, config), sinLugar = inventory.filter(p => !p.location?.trim()).length;
+  // Los lugares tienen dirección propia: al volver de un estante se vuelve a la lista de estantes.
+  const verVista = v => (v === 'lugares' || enLugares ? reemplazar('stock', v === 'todos' ? '' : v) : setVista(v));
   const categoria = p => categories.find(c => c.id === p.categoryId)?.name;
-  const lista = inventory.filter(p => (q || vista === 'todos' || bajo(p)) && (!cat || p.categoryId === cat) && buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.supplier, p.description, categoria(p)))
+  const lista = inventory.filter(p => (vista === 'sinlugar' ? !p.location?.trim() : q || vista === 'todos' || bajo(p)) && (!cat || p.categoryId === cat) && buscar(q, p.name, p.sku, p.barcode, p.etiqueta, p.location, p.supplier, p.description, categoria(p)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
   const valor = inventory.reduce((s, p) => s + Math.max(0, Number(p.quantity) || 0) * (Number(p.cost) || 0), 0);
   return (
     <div className="angosta">
-      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}>{vista !== 'armados' && inventory.length > 0 && <button className="btn" aria-label="Actualizar precios" onClick={() => ir('precios')}><Percent />{compu && 'Precios'}</button>}{vista !== 'armados' && lista.length > 0 && <button className="btn" aria-label="Imprimir etiquetas" onClick={() => setEtiquetas(lista.map(p => ({ id: p.id, n: 1 })))}><QrCode />{compu && 'Etiquetas'}</button>}<button className="btn primario" onClick={() => (vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
-      <Buscador valor={q} cambiar={setQ} placeholder="Nombre, código, estante o proveedor" />
-      <Pestanas etiqueta="Ver" valor={vista} cambiar={setVista} opciones={[{ id: 'todos', titulo: 'Todos' }, { id: 'reponer', titulo: 'Para reponer', cuenta: inventory.filter(bajo).length }, { id: 'armados', titulo: 'Trabajos armados' }]} />
+      <Cabecera titulo="Stock" detalle={`${inventory.length} repuestos, ${plata(valor)} a costo`}>{vista !== 'armados' && !enLugares && inventory.length > 0 && <button className="btn" aria-label="Actualizar precios" onClick={() => ir('precios')}><Percent />{compu && 'Precios'}</button>}{(enLugares ? lugares : vista === 'armados' ? [] : lista).length > 0 && <button className="btn" aria-label="Imprimir etiquetas" onClick={() => setEtiquetas(enLugares ? lugares.map(l => ({ lugar: l.nombre, n: 1 })) : lista.map(p => ({ id: p.id, n: 1 })))}><QrCode />{compu && 'Etiquetas'}</button>}<button className={`btn ${['todos', 'reponer'].includes(vista) ? '' : 'primario'}`} onClick={() => (enLugares ? setCreando(true) : vista === 'armados' ? setArmado({}) : ir('producto', 'nuevo'))}><Plus />Nuevo</button></Cabecera>
+      {['todos', 'reponer'].includes(vista) && <button className="btn primario grande ancho" style={{ marginBottom: 12 }} onClick={() => ir('llegada')}><Truck />Llegó mercadería</button>}
+      <Buscador valor={q} cambiar={setQ} placeholder={enLugares ? 'Mueble, estante o repuesto' : 'Nombre, código, estante o proveedor'} />
+      <Pestanas etiqueta="Ver" valor={vista} cambiar={verVista} opciones={[{ id: 'todos', titulo: 'Todos' }, { id: 'reponer', titulo: 'Para reponer', cuenta: inventory.filter(bajo).length }, { id: 'lugares', titulo: 'Muebles y estantes' }, ...(vista === 'sinlugar' ? [{ id: 'sinlugar', titulo: 'Sin lugar' }] : []), { id: 'armados', titulo: 'Trabajos armados' }]} />
       <HojaEtiquetas pedido={etiquetas} cerrar={() => setEtiquetas(null)} />
+      <NuevoLugar abierta={creando} cerrar={() => setCreando(false)} imprimir={nombres => { setCreando(false); setEtiquetas(nombres.map(lugar => ({ lugar, n: 1 }))); }} />
       <HojaArmado j={armado} abierta={!!armado} cerrar={() => setArmado(null)} />
-      {vista === 'reponer' && !q && !cat && lista.length > 0 ? <Pedidos lista={lista} /> : vista === 'armados' ? <ListaArmados q={q} abrir={setArmado} /> : <>
+      {vista === 'reponer' && !q && !cat && lista.length > 0 ? <Pedidos lista={lista} /> : enLugares ? <ListaLugares q={q} lugares={lugares} sinLugar={sinLugar} verSinLugar={() => reemplazar('stock', 'sinlugar')} crear={() => setCreando(true)} /> : vista === 'armados' ? <ListaArmados q={q} abrir={setArmado} /> : <>
       {categories.length > 0 && <div className="campo" style={{ marginBottom: 14 }}><select value={cat} onChange={e => setCat(e.target.value)} aria-label="Categoría"><option value="">Todas las categorías</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
       {!lista.length ? <Vacio icono={Package} titulo={q || cat ? 'Ningún repuesto coincide' : vista === 'reponer' ? 'No falta reponer nada' : 'Todavía no cargaste repuestos'} /> : compu ? (
         <Tabla filas={lista} abrir={p => ['producto', p.id]} columnas={[

@@ -42,6 +42,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}
 .et svg{width:${f.qr}mm;height:${f.qr}mm;flex-shrink:0}
 .et div{min-width:0;flex:1;font-size:${f.letra}pt;line-height:1.15}
 .et b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.et.lugar b{font-size:1.55em;line-height:1.08}
 .et span{display:block;margin-top:.8mm;font-size:.88em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pag{position:relative;width:210mm;height:296.5mm;overflow:hidden;break-after:page}
 .pag .et{position:absolute}.pag:last-child,.sola:last-child{break-after:auto}
@@ -51,14 +52,14 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}
 // El último renglón se elige en Ajustes.
 export const abajoDe = p => ({ lugar: (p.location || '').trim(), precio: Number(p.salePrice) > 0 ? plata(p.salePrice) : '', nada: '' }[abajoCfg()] ?? '');
 
-const una = (p, extra = '') => `<div class="et"${extra}>${hechos.get(p.etiqueta) || ''}<div><b>${esc(p.name?.trim())}</b><span>${esc(p.etiqueta)}</span>${abajoDe(p) ? `<span>${esc(abajoDe(p))}</span>` : ''}</div></div>`;
+const una = (p, extra = '') => `<div class="et${p.esLugar ? ' lugar' : ''}"${extra}>${hechos.get(p.etiqueta) || ''}<div><b>${esc(p.name?.trim())}</b><span>${esc(p.etiqueta)}</span>${abajoDe(p) ? `<span>${esc(abajoDe(p))}</span>` : ''}</div></div>`;
 
 export const verEtiqueta = (p, f) => `<!DOCTYPE html><meta charset="utf-8"><style>${estilo(f)}</style>${una(p)}`;
 
 // lista: [{ p, n }]. usadas: lugares que ya se despegaron de la plancha.
 export function imprimirEtiquetas(lista, f, usadas = 0) {
   const todas = lista.flatMap(({ p, n }) => Array(n).fill(p));
-  if (!f.col) return abrirHoja('Etiquetas', estilo(f), todas.map(p => una(p).replace('class="et"', 'class="et sola"')).join(''));
+  if (!f.col) return abrirHoja('Etiquetas', estilo(f), todas.map(p => una(p).replace('class="et', 'class="sola et')).join(''));
   const porHoja = f.col * f.fil, lugares = [...Array(usadas).fill(null), ...todas], hojas = [];
   for (let i = 0; i < lugares.length; i += porHoja) hojas.push(lugares.slice(i, i + porHoja));
   return abrirHoja('Etiquetas', estilo(f), hojas.map(h => `<div class="pag">${h.map((p, i) => (p ? una(p, ` style="left:${(f.x + (i % f.col) * (f.ancho + f.gx)).toFixed(2)}mm;top:${(f.y + Math.floor(i / f.col) * f.alto).toFixed(2)}mm"`) : '')).join('')}</div>`).join(''));

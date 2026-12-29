@@ -3,6 +3,7 @@ import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, quitar, cifrarClav
 import { nuevaClave, ultimaDe } from './aprobacion';
 import { baseDe, esService } from './trabajos';
 import { tareaDe } from './dictado';
+import { lugaresDe, mismoLugar, nombreLugar } from './lugares';
 import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num, normalizarPatente, formatearPatente, descripcionVehiculo } from './reglas';
 
 const quien = () => (leer().modo && leer().mecanico) || leer().sesion?.name || '';
@@ -353,6 +354,30 @@ export async function asegurarEtiquetas(ids) {
     return { update: `inventory/${p.id}`, datos: { etiqueta } };
   }));
 }
+// ── Lugares: muebles y estantes ──
+const enTandas = async ops => { for (let i = 0; i < ops.length; i += 400) await aplicar(ops.slice(i, i + 400)); };
+const opLugares = lugares => ({ set: 'config', datos: { lugares } });
+// Le da código a los que todavía no tienen.
+export async function asegurarLugares(nombres) {
+  const { inventory, config } = leer(), hay = lugaresDe(inventory, config), usados = new Set(Object.keys(config.lugares || {})), nuevos = {};
+  nombres.map(n => nombreLugar(n, hay)).filter(Boolean).forEach(n => {
+    if (hay.find(l => mismoLugar(l.nombre, n))?.codigo || Object.values(nuevos).some(x => mismoLugar(x, n))) return;
+    let codigo;
+    do codigo = `LG-${10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000}`; while (usados.has(codigo));
+    usados.add(codigo); nuevos[codigo] = n;
+  });
+  if (Object.keys(nuevos).length) await aplicar([opLugares(nuevos)]);
+}
+export const moverALugar = (ids, location) => enTandas(ids.map(id => ({ update: `inventory/${id}`, datos: { location } })));
+// Las etiquetas ya pegadas siguen sirviendo. Si el nombre nuevo ya existe, los dos lugares quedan juntos.
+export async function renombrarLugar(viejo, nuevo) {
+  const { inventory, config } = leer(), final = nuevo && nombreLugar(nuevo, lugaresDe(inventory, config).filter(l => !mismoLugar(l.nombre, viejo)));
+  const codigos = Object.entries(config.lugares || {}).filter(([, n]) => mismoLugar(n, viejo));
+  await enTandas([...(codigos.length ? [opLugares(Object.fromEntries(codigos.map(([c]) => [c, final])))] : []),
+    ...inventory.filter(p => p.location && mismoLugar(p.location, viejo)).map(p => ({ update: `inventory/${p.id}`, datos: { location: final } }))]);
+  return final;
+}
+export const borrarLugar = nombre => renombrarLugar(nombre, '').then(() => true);
 // Cambia muchos precios y devuelve cómo estaban, para poder deshacer. La base acepta hasta 500 cambios por vez.
 export async function cambiarPrecios(cambios) {
   const campos = ['cost', 'salePrice', 'laborCost', 'codigoLista', 'supplier'];
@@ -365,16 +390,28 @@ export const ajustarStock = (id, delta, motivo) => aplicar(moverStock(id, delta,
 export const ajustarVarios = (cambios, motivo) => aplicar(cambios.flatMap(c => moverStock(c.id, c.delta, motivo)));
 
 // ── Compras: suman stock, actualizan el costo y quedan como deuda o pago ──
-export async function crearCompra({ items, ...c }) {
-  const id = nuevoId('purchases');
-  const ops = [];
-  const final = items.map(it => {
-    const qty = num(it.qty), cost = num(it.cost);
-    if (it.id) { ops.push(...moverStock(it.id, qty, `Compra a ${c.proveedor}`, cost ? { cost, supplier: c.proveedor } : {})); return { id: it.id, name: it.name, qty, cost }; }
+function entrada(items, motivo, supplier = '') {
+  const ops = [], final = items.map(it => {
+    const qty = num(it.qty), cost = num(it.cost), salePrice = num(it.salePrice);
+    if (it.id) {
+      const extra = { ...(cost ? { cost, ...(supplier ? { supplier } : {}) } : {}), ...(salePrice ? { salePrice } : {}), ...(it.location ? { location: it.location } : {}), ...(it.barcode ? { barcode: it.barcode } : {}) };
+      ops.push(...moverStock(it.id, qty, motivo, extra)); return { id: it.id, name: it.name, qty, cost };
+    }
     const pid = nuevoId('inventory');
-    ops.push({ set: `inventory/${pid}`, datos: { name: it.name, barcode: it.barcode || '', sku: it.barcode || '', location: '', categoryId: '', supplier: c.proveedor, quantity: qty, minStock: 1, cost, salePrice: 0, createdAt: AHORA, createdBy: quien() } });
+    ops.push({ set: `inventory/${pid}`, datos: { name: it.name, barcode: it.barcode || '', sku: it.barcode || '', location: it.location || '', categoryId: '', supplier, quantity: qty, minStock: 1, cost, salePrice, createdAt: AHORA, createdBy: quien() } });
     return { id: pid, name: it.name, qty, cost };
   });
+  return { ops, final };
+}
+// Llegó mercadería y todavía no está la factura: suma al stock y nada más.
+export async function recibir(items) {
+  const { ops, final } = entrada(items, 'Llegó mercadería');
+  await aplicar(ops);
+  return final;
+}
+export async function crearCompra({ items, ...c }) {
+  const id = nuevoId('purchases');
+  const { ops, final } = entrada(items, `Compra a ${c.proveedor}`, c.proveedor);
   if (c.proveedor && !leer().suppliers.some(s => s.name.toLowerCase() === c.proveedor.toLowerCase())) {
     ops.push({ set: `suppliers/${nuevoId('suppliers')}`, datos: { name: c.proveedor, phone: '', cuit: '', createdAt: AHORA } });
   }

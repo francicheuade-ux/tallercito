@@ -13,6 +13,8 @@ const cargas = {
   taller: () => import('./pantallas/Taller'),
   diagnostico: () => import('./pantallas/Diagnostico'),
   orden: () => import('./pantallas/Orden'),
+  entra: () => import('./pantallas/Entra'),
+  guardado: () => import('./pantallas/Guardado'),
   formOrden: () => import('./pantallas/FormOrden'),
   presupuestos: () => import('./pantallas/Presupuestos'),
   presupuesto: () => import('./pantallas/Presupuesto'),
@@ -180,7 +182,7 @@ function Pantalla({ ruta: { pantalla, id, extra }, nuevo }) {
   const sesion = useDato('sesion');
   const clave = `${pantalla}/${id}/${extra}`;
   switch (pantalla) {
-    case 'orden': return id === 'nueva' ? <P.formOrden key={clave} tipo="orden" patente={extra} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="orden" id={id} /> : <P.orden key={id} id={id} />;
+    case 'orden': return id === 'nueva' ? <P.entra key={clave} desde={extra} /> : extra === 'guardado' ? <P.guardado key={clave} id={id} /> : extra === 'editar' ? <P.formOrden key={clave} tipo="orden" id={id} /> : <P.orden key={id} id={id} />;
     case 'presupuestos': return <P.presupuestos />;
     case 'agenda': return <P.agenda key={id === 'nuevo' ? 'nuevo' : 'agenda'} vista={id} />;
     case 'oc': return <P.oc />;

@@ -1,15 +1,16 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { ScanLine, Plus, X, Building2, User } from 'lucide-react';
+import { ScanLine, Plus } from 'lucide-react';
 import { useDato } from '../nucleo/almacen';
-import { crearOrden, guardarJuntos, crearPresupuesto, guardarTurno, guardarCliente, guardarVehiculo } from '../nucleo/acciones';
-import { normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, buscar, num, plata } from '../nucleo/reglas';
-import { Cabecera, Campo, Patente, Pestanas, Vacio } from '../ui/piezas';
+import { guardarJuntos, crearPresupuesto, guardarCliente, guardarVehiculo } from '../nucleo/acciones';
+import { normalizarPatente, formatearPatente, descripcionVehiculo, esOrganismo, num, plata } from '../nucleo/reglas';
+import { Cabecera, Campo, Patente, Vacio } from '../ui/piezas';
+import ElegirCliente from '../ui/ElegirCliente';
 import EditorPrecio from '../ui/EditorPrecio';
 import CambiarTambien from '../ui/CambiarTambien';
 import { useUnidos } from '../ui/usePrecio';
 import { guardable, precioDe, totalPrecio } from '../nucleo/precio';
-import { baseDe, esService } from '../nucleo/trabajos';
-import { abiertaDe, hallazgos, partirAuto, textoHallazgo } from '../nucleo/proceso';
+import { baseDe } from '../nucleo/trabajos';
+import { hallazgos, textoHallazgo } from '../nucleo/proceso';
 import { escanear, hacer, avisar } from '../ui/avisos';
 import { reemplazar, useCompu } from '../ui/ruta';
 import { lista } from '../nucleo/config';
@@ -17,19 +18,18 @@ import { verPresupuesto } from '../nucleo/imprimir';
 import { disenoDe } from '../nucleo/diseno';
 
 
-// desde: una patente, un turno (t:id) o una orden con cosas para presupuestar (o:id).
+// Edita una orden o un presupuesto, o arma un presupuesto nuevo. Las órdenes nuevas entran por Entra.jsx.
+// desde: una patente o una orden con cosas para presupuestar (o:id).
 export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const repairs = useDato('repairs'), budgets = useDato('budgets'), vehicles = useDato('vehicles'), clients = useDato('clients');
   const empresas = useDato('config').tallerConfig?.empresas || [];
   const esOrden = tipo === 'orden';
-  const turno = useDato('appointments').find(t => desde === `t:${t.id}`);
   const deOrden = desde.startsWith('o:') && repairs.find(r => r.id === desde.slice(2));
-  const patente = turno || deOrden ? '' : /^[to]:/.test(desde) ? '' : desde;
+  const patente = desde.startsWith('o:') ? '' : desde;
   const original = id && (esOrden ? repairs : budgets).find(x => x.id === id);
 
   const [f, setF] = useState(() => {
-    const o = original || (deOrden ? { plate: deOrden.plate, vehicle: deOrden.vehicle, km: deOrden.km, interno: deOrden.interno, dependencia: deOrden.dependencia, clientId: deOrden.clientId, clientName: deOrden.clientName, description: hallazgos(deOrden).map(textoHallazgo).join('\n') }
-      : turno ? { plate: turno.plate, vehicle: turno.vehicle, clientId: turno.clientId, description: turno.motivo } : {});
+    const o = original || (deOrden ? { plate: deOrden.plate, vehicle: deOrden.vehicle, km: deOrden.km, interno: deOrden.interno, dependencia: deOrden.dependencia, clientId: deOrden.clientId, clientName: deOrden.clientName, description: hallazgos(deOrden).map(textoHallazgo).join('\n') } : {});
     return { plate: o.plate || formatearPatente(patente), vehicle: o.vehicle || '', km: o.km || '', interno: o.interno || '', dependencia: o.dependencia || '', clientId: o.clientId || '', clientName: o.clientName || '',
       description: o.description || '', notes: o.notes || '', precio: precioDe(o), empresaId: o.empresaId || empresas[0]?.id || '1' };
   });
@@ -38,14 +38,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const [armados, setArmados] = useState(() => (original?.trabajos || []).map(x => ({ id: x, description: (jobs.find(j => j.id === x) || jobs.find(j => j.base === x) || baseDe(x))?.description })));
   const vigentes = armados.filter(a => a.description && f.description.includes(a.description));
   const [auto, setAuto] = useState({ make: '', model: '', year: '' });
-  const [nuevo, setNuevo] = useState(() => (turno && !turno.clientId && turno.clientName ? { name: turno.clientName, phone: turno.phone || '', tipo: 'particular' } : null)); // cliente nuevo
-  const [textoAuto, setTextoAuto] = useState('');
-  const [queda, setQueda] = useState('pendiente');
-  // Al abrir una orden alcanza con el auto. Lo demás está guardado abajo para el que lo quiera cargar.
-  const corto = esOrden && !original;
-  const [mas, setMas] = useState(!corto);
-  const [qCliente, setQCliente] = useState('');
-  const [conPrecio, setConPrecio] = useState(!esOrden || !!original);
+  const [nuevo, setNuevo] = useState(null); // cliente nuevo
   const [err, setErr] = useState({});
   const [ocupado, setOcupado] = useState(false);
   const compu = useCompu();
@@ -58,7 +51,6 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const vehiculo = useMemo(() => (placa.length >= 6 ? vehicles.find(v => normalizarPatente(v.plate) === placa) : null), [placa, vehicles]);
   // La tablet deja empezar sin saber qué auto es: el nombre se puede poner después.
   const sinNombre = vehiculo && !descripcionVehiculo(vehiculo).trim();
-  const abierta = esOrden && !original && placa.length >= 6 && abiertaDe(placa, repairs);
   // Auto conocido: su dueño se completa solo, salvo que se elija otro.
   const delAuto = !original && vehiculo && clients.find(c => c.id === vehiculo.clientId);
   const cliente = clients.find(c => c.id === f.clientId) || (!nuevo && f.clientId !== null && delAuto) || null;
@@ -66,7 +58,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
   const interno = f.interno || vehiculo?.interno || '', dependencia = f.dependencia || vehiculo?.dependencia || '';
   const total = totalPrecio(f.precio);
 
-  const sinPrecio = conPrecio && !f.precio.solo ? f.precio.items.filter(i => i.name?.trim() && !num(i.cost)).length : 0;
+  const sinPrecio = !f.precio.solo ? f.precio.items.filter(i => i.name?.trim() && !num(i.cost)).length : 0;
 
   if (id && !original) return <Vacio titulo="No encontramos lo que buscás" />;
 
@@ -104,19 +96,18 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
       const compartido = o => { const { notes: _n, tareas: _t, description, ...d } = datos; return (o.description || '') === (original.description || '') ? { ...d, description } : d; };
       const suyas = original?.tareas || [], tareas = [...new Set(vigentes.flatMap(a => a.tareas || []))].filter(t => !suyas.some(x => x.t === t)).map(t => ({ t, ok: false }));
       if (esOrden && tareas.length) datos.tareas = [...suyas, ...tareas];
-      if (esOrden) { if (original) { await guardarJuntos({ r: { id, datos }, b: tambien && { id: unidos.b.id, datos: compartido(unidos.b) } }); return ['orden', id]; } const nueva = await crearOrden({ ...datos, status: queda, ...(turno?.mecanico ? { mecanico: turno.mecanico } : {}) }); if (queda === 'entregado' && vehicleId && esService(datos)) await guardarVehiculo({ id: vehicleId, proximo: null, avisado: '' }); if (turno) await guardarTurno({ id: turno.id, estado: 'llego', repairId: nueva }); return ['orden', nueva]; }
+      if (esOrden) { await guardarJuntos({ r: { id, datos }, b: tambien && { id: unidos.b.id, datos: compartido(unidos.b) } }); return ['orden', id]; }
       const p = { ...datos, empresaId: f.empresaId };
       if (original) { await guardarJuntos({ b: { id, datos: p }, r: tambien && { id: unidos.r.id, datos: compartido(unidos.r) } }); return ['presupuesto', id]; }
       return ['presupuesto', await crearPresupuesto(p)];
-    }, original ? 'Cambios guardados' : esOrden ? 'Trabajo anotado' : 'Presupuesto guardado');
+    }, original ? 'Cambios guardados' : 'Presupuesto guardado');
     if (destino) reemplazar(...destino); else setOcupado(false);
   };
 
-  const sugeridos = qCliente.trim() ? clients.filter(c => buscar(qCliente, c.name, c.phone)).slice(0, 5) : [];
-  const titulo = esOrden ? (original ? 'Editar orden' : 'Entra un auto') : (original ? 'Editar presupuesto' : 'Nuevo presupuesto');
+  const titulo = esOrden ? 'Editar orden' : (original ? 'Editar presupuesto' : 'Nuevo presupuesto');
 
   return (
-    <form className={esOrden ? `editor ${mas ? '' : 'corto'}` : 'editor con-papel'} onSubmit={guardar} noValidate>
+    <form className={esOrden ? 'editor' : 'editor con-papel'} onSubmit={guardar} noValidate>
       <Cabecera titulo={titulo} atras={[esOrden ? 'taller' : 'presupuestos']} />
       <div className="editor-cuerpo">
       <div className="pila editor-campos">
@@ -127,13 +118,10 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
               <button type="button" className="btn gris" onClick={() => escanear({ alPatente: p => set({ plate: formatearPatente(p) }) })} aria-label="Leer patente con la cámara"><ScanLine /></button>
             </span>
           </Campo>
-          {abierta && <div className="alerta"><span>Este auto ya tiene una orden abierta. <button type="button" className="enlace" style={{ minHeight: 0 }} onClick={() => reemplazar('orden', abierta.id)}>Ver esa orden</button></span></div>}
           {vehiculo && !(sinNombre && !f.vehicle) ? (
             <div className="elegido"><span className="medio"><b>{descripcionVehiculo(vehiculo) || f.vehicle || 'Vehículo'}</b><br /><span className="suave chica">Ya pasó por el taller</span></span><Patente p={vehiculo.plate} /></div>
-          ) : original?.vehicle || ((turno || deOrden) && f.vehicle) || (turno?.vehicle && !vehiculo) ? (
+          ) : original?.vehicle || (deOrden && f.vehicle) ? (
             <Campo etiqueta="Vehículo"><input value={f.vehicle} onChange={e => set({ vehicle: e.target.value })} /></Campo>
-          ) : corto ? (
-            <Campo etiqueta="¿Qué auto es?"><input value={textoAuto} onChange={e => { setTextoAuto(e.target.value); setAuto(partirAuto(e.target.value)); setErr({}); }} placeholder="Ford Ranger 2020" list="autos" autoComplete="off" /><datalist id="autos">{[...new Set(vehicles.map(v => [v.make, v.model].filter(Boolean).join(' ').trim()))].filter(Boolean).map(m => <option key={m} value={m} />)}</datalist></Campo>
           ) : (
             <div className="trio">
               <Campo etiqueta="Marca"><input value={auto.make} onChange={e => setAuto({ ...auto, make: e.target.value })} placeholder="Ford" list="marcas" /></Campo>
@@ -142,58 +130,31 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
               <datalist id="marcas">{[...new Set([...vehicles.map(v => v.make?.trim()), 'Ford', 'Fiat', 'Volkswagen', 'Chevrolet', 'Renault', 'Peugeot', 'Toyota', 'Citroën', 'Mercedes-Benz', 'Iveco'])].filter(Boolean).map(m => <option key={m} value={m} />)}</datalist>
             </div>
           )}
-          {mas && <Campo etiqueta="Kilómetros"><input inputMode="numeric" value={f.km} onChange={e => set({ km: e.target.value })} placeholder={vehiculo?.km ? `La última vez: ${vehiculo.km}` : ''} /></Campo>}
+          <Campo etiqueta="Kilómetros"><input inputMode="numeric" value={f.km} onChange={e => set({ km: e.target.value })} placeholder={vehiculo?.km ? `La última vez: ${vehiculo.km}` : ''} /></Campo>
         </section>
 
-        {mas && <section className="panel formulario">
+        <section className="panel formulario">
           <h2 style={{ margin: 0 }}>Cliente</h2>
-          {cliente || (original && f.clientName && !nuevo && f.clientId !== null) ? (
-            <div className="elegido"><span className="medio"><b>{cliente?.name || f.clientName}</b>{cliente?.phone && <><br /><span className="suave chica">{cliente.phone}</span></>}</span>
-              <button type="button" className="btn chico" onClick={() => { set({ clientId: null, clientName: '' }); }}>Cambiar</button></div>
-          ) : nuevo ? (
-            <>
-              <div className="con-boton" style={{ alignItems: 'end' }}>
-                <Campo etiqueta="Nombre" error={err.cliente} className="crece"><input value={nuevo.name} onChange={e => { setNuevo({ ...nuevo, name: e.target.value }); setErr({}); }} autoFocus /></Campo>
-                <button type="button" className="icono-btn" onClick={() => setNuevo(null)} aria-label="Cancelar cliente nuevo"><X /></button>
-              </div>
-              <Campo etiqueta="Teléfono"><input type="tel" value={nuevo.phone} onChange={e => setNuevo({ ...nuevo, phone: e.target.value })} /></Campo>
-              <Pestanas etiqueta="Tipo de cliente" valor={nuevo.tipo} cambiar={t => setNuevo({ ...nuevo, tipo: t })} opciones={[{ id: 'particular', titulo: 'Particular' }, { id: 'organismo', titulo: 'Municipalidad u organismo' }]} />
-            </>
-          ) : (
-            <>
-              <Campo etiqueta="Buscar por nombre o teléfono" error={err.cliente}><input value={qCliente} onChange={e => { setQCliente(e.target.value); setErr({}); }} autoComplete="off" /></Campo>
-              <div className="sugerencias">
-                {(qCliente.trim() ? sugeridos : clients.filter(esOrganismo).slice(0, 2)).map(c => (
-                  <button type="button" className="fila" key={c.id} onClick={() => { set({ clientId: c.id, clientName: c.name }); setQCliente(''); }}>
-                    {esOrganismo(c) ? <Building2 /> : <User />}<span className="medio"><span className="t">{c.name}</span>{c.phone && <span className="d">{c.phone}</span>}</span></button>
-                ))}
-                <button type="button" className="fila" onClick={() => setNuevo({ name: qCliente.trim(), phone: '', tipo: /municip/i.test(qCliente) ? 'organismo' : 'particular' })}><Plus /><span className="medio">Cliente nuevo{qCliente.trim() && <>: <b>{qCliente.trim()}</b></>}</span></button>
-              </div>
-            </>
-          )}
+          <ElegirCliente cliente={cliente} nombre={original && !nuevo && f.clientId !== null ? f.clientName : ''} nuevo={nuevo} setNuevo={x => { setNuevo(x); setErr({}); }} error={err.cliente}
+            elegir={c => set({ clientId: c?.id || null, clientName: c?.name || '' })} />
           {organismo && (
             <div className="par">
               <Campo etiqueta="N.º de interno"><input value={interno} onChange={e => set({ interno: e.target.value })} /></Campo>
               <Campo etiqueta="Dependencia"><input value={dependencia} onChange={e => set({ dependencia: e.target.value })} /></Campo>
             </div>
           )}
-        </section>}
+        </section>
 
         <section className="panel formulario">
-          <Campo etiqueta={corto ? '¿Qué se le hace?' : esOrden ? '¿Qué hay que hacer?' : '¿Qué incluye?'} error={err.description}><textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Patina el embrague en cuarta y quinta" /></Campo>
+          <Campo etiqueta={esOrden ? '¿Qué hay que hacer?' : '¿Qué incluye?'} error={err.description}><textarea value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Patina el embrague en cuarta y quinta" /></Campo>
           {!f.description && <div className="opciones">{lista('frecuentes').map(x => <button type="button" key={x} onClick={() => set({ description: x })}>{x}</button>)}</div>}
-          {corto && <div className="campo"><span className="etiqueta">¿Cómo está el auto?</span><Pestanas etiqueta="Cómo está el auto" valor={queda} cambiar={setQueda} opciones={[{ id: 'pendiente', titulo: 'Queda acá' }, { id: 'listo', titulo: 'Ya está listo' }, { id: 'entregado', titulo: 'Ya se fue' }]} /></div>}
-          {mas && !conPrecio && <button type="button" className="btn gris" onClick={() => setConPrecio(true)}><Plus />Repuestos y precio</button>}
-          {conPrecio && (
-            <>
+          <>
               <h2 style={{ fontSize: 17 }}>Repuestos y precio</h2>
               <EditorPrecio p={f.precio} cambiar={precio => set({ precio })} x={{ ...original, id: id || '', plate: f.plate, vehicleId: vehiculo?.id || original?.vehicleId || '', vehicle: f.vehicle, description: f.description, trabajos: vigentes.map(a => a.id) }} vehiculo={vehiculo || auto} puestos={vigentes.map(a => a.id)}
                 alElegir={(a, precio) => { setArmados(l => [...l.filter(y => y.id !== a.id), a]); set({ precio, description: f.description.includes(a.description) ? f.description : [f.description.trim(), a.description].filter(Boolean).join('\n') }); }} />
               {err.items && <span className="msj-error">{err.items}</span>}
-            </>
-          )}
-          {mas && <Campo etiqueta="Notas internas" ayuda="No salen impresas."><textarea style={{ minHeight: 60 }} rows={2} value={f.notes} onChange={e => set({ notes: e.target.value })} /></Campo>}
-          {!mas && <button type="button" className="btn gris" onClick={() => setMas(true)}><Plus />Cliente, precio y más</button>}
+          </>
+          <Campo etiqueta="Notas internas" ayuda="No salen impresas."><textarea style={{ minHeight: 60 }} rows={2} value={f.notes} onChange={e => set({ notes: e.target.value })} /></Campo>
         </section>
 
         {!esOrden && (
@@ -205,7 +166,7 @@ export default function FormOrden({ tipo, id, patente: desde = '' }) {
 
         {unidos && <section className="panel"><CambiarTambien unidos={unidos} esOrden={esOrden} valor={tambien} cambiar={setTambien} /></section>}
         <div className="guardar">
-          <div>{conPrecio ? <><span className="suave chica">Total</span><b>{plata(total)}</b>{sinPrecio > 0 && <span className="falta-precio">{sinPrecio === 1 ? 'Falta 1 precio' : `Faltan ${sinPrecio} precios`}</span>}</> : <span className="suave chica">{mas ? 'El precio lo cargás cuando quieras' : 'Lo demás lo cargás cuando quieras'}</span>}</div>
+          <div><span className="suave chica">Total</span><b>{plata(total)}</b>{sinPrecio > 0 && <span className="falta-precio">{sinPrecio === 1 ? 'Falta 1 precio' : `Faltan ${sinPrecio} precios`}</span>}</div>
           <button className="btn primario" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>

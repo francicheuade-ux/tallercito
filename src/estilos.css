@@ -619,7 +619,6 @@ button.fila:hover{background:#FAFBFC}
 .detalle-orden ul{list-style:none;display:grid;gap:6px} .detalle-orden li{display:flex;gap:8px} .detalle-orden li svg{flex-shrink:0;width:18px;height:18px;margin-top:3px;color:var(--suave)} .detalle-orden li.ok svg{color:var(--verde)}
 @media(min-width:1100px){.hoja:has(.historial.juntos){width:940px} .historial.juntos{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;align-items:start} .historial.juntos>div+div{position:sticky;top:18px}
   .juntos .antes button{padding-inline:12px;border-radius:12px} .juntos .antes button[aria-current]{background:var(--azul-fondo)} .juntos .antes{margin-inline:-12px}}
-.editor.corto .editor-campos.pila{grid-template-columns:minmax(0,1fr);max-width:620px} .editor.corto .editor-campos>:nth-child(3){grid-column:auto;grid-row:auto}
 .mec-repuestos>div{align-items:center}
 /* Con el dedo, nada mide menos de 44. */
 @media(pointer:coarse){.pestanas button,.btn.chico,.enlace,.opciones button,.cam-descartar{min-height:44px}}
@@ -638,3 +637,14 @@ button.fila:hover{background:#FAFBFC}
 .mas-trabajos summary{color:var(--azul);font-weight:580;font-size:15px;min-height:44px;display:flex;align-items:center;cursor:pointer;list-style:none} .mas-trabajos summary::-webkit-details-marker{display:none}
 .total-precio{border-top:1.5px solid var(--tinta);padding-top:12px} .total-precio .campo-plata input{font-size:22px;font-weight:650}
 .precio-orden{margin-top:12px} .precio-orden .btn{flex:1 1 auto}
+
+/* Escanear, confirmar, contar y guardar */
+.es-este{display:grid;gap:12px} .es-este h2{margin:0} .es-este .titulo{font-weight:700;font-size:20px;overflow-wrap:anywhere} .es-este .btn{width:100%;min-height:52px} .es-este .btn.primario{min-height:60px;font-size:18px}
+.es-placa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px} .es-placa .enlace{display:inline-flex;align-items:center;gap:6px;min-height:44px} .es-placa svg{width:17px;height:17px}
+.entra,.entra-dos{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start} .entra h2{margin:0;font-size:19px} .entra .patente{justify-self:start} .entra .pestanas{margin:0;width:100%}
+.entra-oye{max-width:620px} .entra-auto{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:18px;margin-bottom:16px}
+.guardado{max-width:480px;text-align:center;justify-items:center} .guardado .btn{width:100%;min-height:52px} .guardado .tilde{width:56px;height:56px;color:var(--verde)}
+@media(min-width:760px){.entra-dos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(min-width:960px){.entra{max-width:1040px}}
+.mec .guardar{bottom:12px}
+.entra .partes select{border:0;box-shadow:none;background:none;padding-left:0}

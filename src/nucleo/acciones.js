@@ -1,9 +1,8 @@
 // Todo lo que cambia datos pasa por acá. Cada acción arma su lista de cambios y se aplica junta.
 import { demo, leer, aplicar, nuevoId, AHORA, sumar, agregar, quitar, cifrarClave } from './almacen';
 import { nuevaClave, ultimaDe } from './aprobacion';
-import { baseDe } from './trabajos';
+import { baseDe, esService } from './trabajos';
 import { tareaDe } from './dictado';
-import { historialDe, partirAuto } from './proceso';
 import { totalItems, totalDe, pagadoDe, totalACobrar, hoyISO, num, normalizarPatente, formatearPatente, descripcionVehiculo } from './reglas';
 
 const quien = () => (leer().modo && leer().mecanico) || leer().sesion?.name || '';
@@ -97,33 +96,64 @@ export function arrancarReloj(id, nombre) {
 }
 export const pararReloj = (id, nombre) => aplicar([{ update: `repairs/${id}`, datos: { tiempos: cerrarReloj(buscarEn('repairs', id), nombre, new Date().toISOString()), updatedBy: quien() } }]);
 
-// Desde la tablet, con la patente alcanza: abre la orden y arranca el reloj.
-export async function empezarAuto(plate, texto, nombre) {
-  const v = leer().vehicles.find(x => normalizarPatente(x.plate) === normalizarPatente(plate)), ahora = new Date().toISOString(), auto = partirAuto(texto || '');
-  // Sin ficha pero con trabajos viejos: el cliente y los datos salen del último.
-  const antes = v || historialDe({ plate }, leer().repairs, leer().vehicles)[0], c = antes && leer().clients.find(x => x.id === antes.clientId);
-  const suyos = { interno: antes?.interno || '', dependencia: antes?.dependencia || '', clientId: c?.id || '', clientName: c?.name || antes?.clientName || '' };
-  const vehicleId = v?.id || await guardarVehiculo({ ...auto, ...suyos, plate: formatearPatente(plate) });
-  return crearOrden({ plate: formatearPatente(plate), vehicle: descripcionVehiculo(v || auto), vehicleId, km: v?.km || '', ...suyos, clientPhone: c?.phone || '',
-    mecanico: nombre, status: 'en_proceso', tiempos: [{ quien: nombre, desde: ahora }] }, id => pararOtros(id, nombre, ahora));
-}
-
-// Lo dictado entra todo junto. partes: [{ tipo, t }], ver dictado.js.
-export function guardarDictado(id, partes, nombre = quien()) {
-  const r = buscarEn('repairs', id), ahora = new Date().toISOString(), hay = tipo => partes.some(p => p.tipo === tipo);
+// Lo dictado, traducido a cambios de la orden. partes: [{ tipo, t }], ver dictado.js.
+function cambiosDictado(r, partes, nombre, juntar) {
+  const ahora = new Date().toISOString(), hay = tipo => partes.some(p => p.tipo === tipo);
   const de = tipo => partes.filter(p => p.tipo === tipo && p.t.trim()).map(p => p.t.trim());
   const firma = t => ({ t, quien: nombre, fecha: ahora });
-  const tareas = [...(r.tareas || [])], c = { updatedBy: quien(), ...(leer().modo && !r.mecanico ? { mecanico: nombre } : {}) };
+  const tareas = [...(r.tareas || [])], c = leer().modo && !r.mecanico ? { mecanico: nombre } : {};
   de('hecho').forEach(t => { const i = tareaDe(t, tareas); if (i >= 0) tareas[i] = { ...tareas[i], ok: true }; else tareas.push({ t, ok: true }); });
   de('tarea').forEach(t => tareas.push({ t, ok: false }));
   if (hay('hecho') || hay('tarea')) c.tareas = tareas;
-  if (de('falta').length) c.faltan = agregar(...de('falta').map(firma));
-  if (de('nota').length) c.anotado = agregar(...de('nota').map(firma));
-  const otros = hay('arrancar') && !hay('terminar') ? pararOtros(id, nombre, ahora) : [];
+  if (de('falta').length) c.faltan = juntar(...de('falta').map(firma));
+  if (de('nota').length) c.anotado = juntar(...de('nota').map(firma));
+  const otros = hay('arrancar') && !hay('terminar') ? pararOtros(r.id, nombre, ahora) : [];
   if (hay('terminar')) Object.assign(c, { tiempos: cerrarReloj(r, '', ahora) }, ['pendiente', 'en_proceso'].includes(r.status) ? { status: 'listo', listoEn: AHORA } : {});
   else if (hay('parar')) c.tiempos = cerrarReloj(r, nombre, ahora);
   else if (hay('arrancar')) Object.assign(c, conReloj(r, nombre, ahora));
-  return aplicar([...otros, { update: `repairs/${id}`, datos: c }]);
+  return { c, otros };
+}
+
+// Lo dictado entra todo junto.
+export function guardarDictado(id, partes, nombre = quien()) {
+  const { c, otros } = cambiosDictado(buscarEn('repairs', id), partes, nombre, agregar);
+  return aplicar([...otros, { update: `repairs/${id}`, datos: { updatedBy: quien(), ...c } }]);
+}
+
+// Deja cargados el auto y su cliente, y devuelve lo que la orden copia de ellos.
+// Si un intento anterior falló a mitad de camino, usa lo que ya se había guardado.
+export async function asegurarAuto({ plate, vehiculo, auto, km, cliente, nuevo, interno = '', dependencia = '' }) {
+  const nombre = nuevo?.name.trim(), phone = nuevo?.phone?.trim() || '';
+  let c = cliente || leer().clients.find(x => nombre && x.name === nombre && (x.phone || '') === phone);
+  if (!c) c = { ...nuevo, name: nombre, phone, id: await guardarCliente({ ...nuevo, name: nombre, phone }) };
+  const v = vehiculo || leer().vehicles.find(x => normalizarPatente(plate) && normalizarPatente(x.plate) === normalizarPatente(plate));
+  const datos = { ...(auto || {}), km, interno, dependencia }, sinDueno = !leer().clients.some(x => x.id === v?.clientId);
+  let vehicleId = v?.id;
+  if (v) {
+    const cambios = Object.fromEntries(Object.entries({ ...datos, ...(sinDueno ? { clientId: c.id, clientName: c.name } : {}) }).filter(([k, x]) => x && x !== v[k]));
+    if (Object.keys(cambios).length) await guardarVehiculo({ id: v.id, ...cambios });
+  } else vehicleId = await guardarVehiculo({ ...datos, plate: formatearPatente(plate), clientId: c.id, clientName: c.name });
+  return { plate: formatearPatente(plate), vehicle: descripcionVehiculo({ ...v, ...auto }), vehicleId, km, interno: interno || v?.interno || '', dependencia: dependencia || v?.dependencia || '', clientId: c.id, clientName: c.name, clientPhone: c.phone || '' };
+}
+
+// Lo que se contó de un auto: se suma a su orden abierta (id) o abre una nueva, todo de una vez.
+export async function anotarAuto({ id, datos, partes, estado, mecanico }) {
+  const nombre = quien(), r = id ? buscarEn('repairs', id) : { status: 'pendiente', tareas: [], tiempos: [], ...(mecanico ? { mecanico } : {}) };
+  const { c, otros } = cambiosDictado(r, partes, nombre, id ? agregar : (...x) => x);
+  // Queda acá: si ya se le hizo algo, está en curso. Lo que estaba listo vuelve a estarlo.
+  const status = estado !== 'pendiente' ? estado : c.status === 'en_proceso' || r.status !== 'pendiente' || partes.some(p => p.tipo === 'hecho') ? 'en_proceso' : 'pendiente';
+  let nueva = id;
+  if (id) {
+    const { listoEn: _l, ...cambios } = { ...datos, ...c, status };
+    await aplicar([...otros, ...opsOrden(id, cambios), ...(status === 'entregado' && r.partsUsed?.length ? [{ update: `repairs/${id}`, datos: { partsUsed: conCompra(r.partsUsed) } }] : [])]);
+  } else {
+    const { anotado: _a, ...resto } = c;
+    const description = partes.filter(p => ['hecho', 'tarea', 'nota'].includes(p.tipo) && p.t.trim()).map(p => p.t.trim()).join('\n');
+    nueva = await crearOrden({ ...datos, ...(mecanico ? { mecanico } : {}), ...resto, description, status, ...(status === 'listo' || status === 'entregado' ? { tiempos: [] } : {}) }, () => otros);
+  }
+  const hecha = buscarEn('repairs', nueva);
+  if (status === 'entregado' && hecha?.vehicleId && esService(hecha)) await guardarVehiculo({ id: hecha.vehicleId, proximo: null, avisado: '' });
+  return nueva;
 }
 // Se cambia solo ese renglón: si otro equipo sumó algo a la vez, no se pierde.
 export function faltaResuelta(id, i) {
